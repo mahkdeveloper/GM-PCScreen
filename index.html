@@ -1,0 +1,2576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM-PCScreen</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<script src="/vendor/mpegts.js"></script>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:          #04080e;
+  --bg2:         #070e18;
+  --panel:       #0a1421;
+  --panelGlass:  rgba(10, 20, 33, 0.88);
+  --panel2:      #0f1c2e;
+  --card:        #132338;
+  --cardHov:     #182d47;
+  --border:      rgba(34, 211, 238, 0.14);
+  --border2:     rgba(34, 211, 238, 0.30);
+  --text:        #ebf8ff;
+  --muted:       #88adc4;
+  --dim:         #53738a;
+
+  /* Cyan-Blue Primary Spectrum */
+  --cyan:        #06b6d4;
+  --cyanBright:  #22d3ee;
+  --cyanLight:   #67e8f9;
+  --cyanDeep:    #0891b2;
+  --cyanDark:    #0e7490;
+  --accent:      #22d3ee;
+  --accentBg:    rgba(6, 182, 212, 0.15);
+  --accentGlow:  rgba(34, 211, 238, 0.32);
+
+  /* Semantic Status Colors */
+  --green:       #10b981;
+  --greenBright: #34d399;
+  --greenBg:     rgba(16, 185, 129, 0.14);
+  --amber:       #f59e0b;
+  --amberBg:     rgba(245, 158, 11, 0.15);
+  --red:         #ef4444;
+  --redBg:       rgba(239, 68, 68, 0.16);
+  --orange:      #f97316;
+
+  --sans:        "Segoe UI", "Vazirmatn", "Noto Sans Arabic", Tahoma, system-ui, -apple-system, sans-serif;
+  --mono:        "Cascadia Mono", "Consolas", monospace;
+}
+
+html, body {
+  height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 13px;
+  overflow: hidden;
+  user-select: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  font-family: var(--sans);
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+button:disabled { opacity: 0.42; cursor: not-allowed; }
+input, select {
+  font-family: var(--sans);
+  color: var(--text);
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+input:focus, select:focus {
+  border-color: var(--cyanBright);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.14);
+}
+select option {
+  background: var(--panel);
+  color: var(--text);
+}
+
+.icon {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  display: inline-block;
+  vertical-align: middle;
+}
+.icon-sm { width: 13px; height: 13px; }
+.icon-lg { width: 18px; height: 18px; }
+
+/* ── App Shell ────────────────────────────────────────────────── */
+#app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background:
+    radial-gradient(ellipse 70% 45% at 32% 0%, rgba(6, 182, 212, 0.10), transparent 70%),
+    var(--bg);
+}
+
+/* ── Top TV Header ────────────────────────────────────────────── */
+#topbar {
+  height: 58px;
+  flex-shrink: 0;
+  background: var(--panelGlass);
+  backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--border);
+  box-shadow: 0 1px 0 rgba(34, 211, 238, 0.08), 0 8px 24px rgba(0, 0, 0, 0.4);
+  padding: 0 16px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  z-index: 20;
+  position: relative;
+}
+#topbar::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -1px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.42) 22%, rgba(6, 182, 212, 0.25) 75%, transparent);
+  pointer-events: none;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  padding-inline-end: 4px;
+}
+.brand-logo-wrap {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid var(--cyanBright);
+  overflow: hidden;
+  background: #05080d;
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.42), inset 0 0 6px rgba(255, 255, 255, 0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.brand-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transform: scale(1.026, 1.058) translate(0.17%, 0.44%);
+  transform-origin: center center;
+}
+.brand-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  background: linear-gradient(90deg, #ffffff 30%, var(--cyanLight) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.brand-sub {
+  font-size: 10px;
+  color: var(--cyan);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  font-weight: 600;
+  display: block;
+  margin-top: -1px;
+}
+
+.device-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 2px 0;
+}
+.device-bar::-webkit-scrollbar { height: 0; }
+
+.dev-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: all 0.16s ease;
+}
+.dev-pill:hover:not(:disabled) {
+  border-color: var(--cyanBright);
+  background: var(--cardHov);
+  box-shadow: 0 0 12px rgba(6, 182, 212, 0.18);
+}
+.dev-pill:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.dev-pill.loading {
+  opacity: 1;
+  border-color: var(--cyanBright);
+  background: var(--accentBg);
+  color: var(--cyanLight);
+  box-shadow: 0 0 14px rgba(34, 211, 238, 0.25);
+}
+.dev-pill.connected {
+  border-color: rgba(34, 211, 238, 0.55);
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22), rgba(16, 185, 129, 0.14));
+  color: #fff;
+  box-shadow: 0 0 14px rgba(6, 182, 212, 0.2);
+}
+.dev-dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--dim);
+  transition: all 0.2s;
+}
+.dev-pill.loading .dev-dot {
+  background: var(--cyanBright);
+  box-shadow: 0 0 8px var(--cyanBright);
+  animation: pulseDot 1s ease-in-out infinite;
+}
+.dev-pill.connected .dev-dot {
+  background: var(--cyanBright);
+  box-shadow: 0 0 8px var(--cyanBright);
+}
+@keyframes pulseDot {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.45); opacity: 0.55; }
+}
+
+.btn-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 9px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.btn-pill:hover:not(:disabled) {
+  border-color: var(--cyan);
+  background: var(--card);
+  color: var(--cyanLight);
+}
+.btn-pill.primary {
+  background: linear-gradient(135deg, var(--cyan), var(--cyanDeep));
+  border-color: rgba(103, 232, 249, 0.4);
+  color: #03151e;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(6, 182, 212, 0.32);
+}
+.btn-pill.primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, var(--cyanBright), var(--cyan));
+  color: #021017;
+  box-shadow: 0 4px 18px rgba(34, 211, 238, 0.45);
+}
+.btn-pill.danger {
+  background: var(--redBg);
+  border-color: rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+}
+.btn-pill.danger:hover:not(:disabled) {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+.tv-air-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(15, 28, 46, 0.9);
+  border: 1px solid var(--border);
+  min-width: 0;
+  max-width: 340px;
+}
+.tv-air-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+  text-transform: uppercase;
+  flex-shrink: 0;
+}
+.tv-air-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--amber);
+  box-shadow: 0 0 8px var(--amber);
+}
+.tv-air-name {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-air-meta {
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.icon-btn-tiny {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--muted);
+  transition: all 0.15s;
+}
+.icon-btn-tiny:hover {
+  color: var(--cyanBright);
+  background: var(--accentBg);
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+#lang-select {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  min-width: 112px;
+}
+#lang-select:hover {
+  border-color: var(--cyan);
+  color: var(--cyanLight);
+}
+
+.ltr-num {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+[dir="rtl"] #btn-prev svg,
+[dir="rtl"] #btn-next svg {
+  transform: scaleX(-1);
+}
+
+#conn-progress {
+  display: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--cyanLight);
+  background: var(--accentBg);
+  border: 1px solid var(--border2);
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+#conn-progress.visible { display: flex; }
+#conn-progress progress {
+  width: 86px; height: 6px; accent-color: var(--cyanBright);
+}
+.btn-cancel-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(239, 68, 68, 0.18);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 600;
+  transition: all 0.14s;
+}
+.btn-cancel-inline:hover:not(:disabled) {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
+
+/* Manual IP popover */
+#manual-box {
+  display: none;
+  position: absolute;
+  top: 64px;
+  inset-inline-end: 16px;
+  background: rgba(10, 20, 33, 0.96);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+  padding: 12px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.7), 0 0 24px rgba(6, 182, 212, 0.15);
+  z-index: 40;
+  gap: 8px;
+  align-items: center;
+}
+#manual-box.open { display: flex; }
+#manual-box input { padding: 7px 10px; font-size: 12px; font-family: var(--mono); direction: ltr; unicode-bidi: isolate; }
+#inp-host { width: 148px; }
+#inp-port { width: 74px; }
+
+/* ── Main TV Theater + Channel Guide ──────────────────────────── */
+#workspace {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 400px;
+  background: transparent;
+}
+@media (max-width: 980px) {
+  #workspace { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+}
+
+/* ── Left: TV Screen Stage ────────────────────────────────────── */
+#tv-stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 14px 16px;
+  gap: 12px;
+  background:
+    radial-gradient(circle at 50% 34%, rgba(6, 182, 212, 0.11) 0%, rgba(10, 22, 38, 0.45) 45%, rgba(4, 8, 14, 0.95) 85%);
+}
+
+#tv-bezel {
+  position: relative;
+  flex: 1;
+  min-height: 220px;
+  background: #020408;
+  border-radius: 16px;
+  border: 1px solid rgba(34, 211, 238, 0.22);
+  overflow: hidden;
+  box-shadow:
+    0 24px 60px rgba(0, 0, 0, 0.78),
+    0 0 42px -12px rgba(6, 182, 212, 0.24),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#tv-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+  display: block;
+}
+
+/* TV OSD Overlay */
+#tv-osd {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 18px 22px;
+  background: linear-gradient(
+    to bottom,
+    rgba(2, 8, 16, 0.80) 0%,
+    rgba(2, 8, 16, 0) 28%,
+    rgba(2, 8, 16, 0) 72%,
+    rgba(2, 8, 16, 0.84) 100%
+  );
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+#tv-bezel.show-osd #tv-osd {
+  opacity: 1;
+}
+#tv-bezel.cursor-hidden,
+#tv-bezel.cursor-hidden video {
+  cursor: none;
+}
+
+.osd-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.osd-ch-box {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.osd-ch-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 20px;
+  font-weight: 700;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+}
+.osd-ch-num {
+  font-family: var(--mono);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 7px;
+  background: rgba(6, 182, 212, 0.22);
+  border: 1px solid rgba(34, 211, 238, 0.45);
+  color: var(--cyanLight);
+}
+.osd-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #cbe7f5;
+}
+
+.osd-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  pointer-events: auto;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.badge-hd    { background: rgba(6, 182, 212, 0.22); color: var(--cyanLight); border: 1px solid rgba(34, 211, 238, 0.42); }
+.badge-s2    { background: rgba(148, 163, 184, 0.16); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.22); }
+.badge-enc   { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.3); }
+.badge-radio { background: rgba(56, 189, 248, 0.18); color: #bae6fd; border: 1px solid rgba(56, 189, 248, 0.35); }
+.badge-indep { background: var(--greenBg); color: var(--greenBright); border: 1px solid rgba(16, 185, 129, 0.42); }
+.badge-tv    { background: var(--amberBg); color: #fbbf24; border: 1px solid rgba(245, 158, 11, 0.42); }
+.badge-live  { background: var(--cyan); color: #02141c; }
+
+/* Standby / Radio / Unmute overlays inside TV bezel */
+#tv-standby {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+  padding: 28px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(6, 182, 212, 0.16) 0%, rgba(7, 16, 28, 0.94) 48%, #03070c 90%);
+  z-index: 5;
+}
+#tv-standby.hidden { display: none; }
+
+.standby-emblem {
+  position: relative;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  padding: 4px;
+  background: conic-gradient(from 0deg, var(--cyanBright), rgba(6, 182, 212, 0.22), var(--cyan), rgba(34, 211, 238, 0.18), var(--cyanBright));
+  box-shadow:
+    0 0 36px rgba(6, 182, 212, 0.34),
+    0 12px 30px rgba(0, 0, 0, 0.72);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.standby-emblem-inner {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: #05080d;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+.standby-logo-img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  transform: scale(1.026, 1.058) translate(0.17%, 0.44%);
+  transform-origin: center center;
+}
+.standby-status-chip {
+  position: absolute;
+  bottom: -4px;
+  inset-inline-end: -4px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--panel);
+  border: 2px solid var(--cyanBright);
+  color: var(--cyanLight);
+  display: grid;
+  place-items: center;
+  font-size: 15px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+}
+
+.standby-title {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f0fbff;
+}
+.standby-sub {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 440px;
+  line-height: 1.55;
+}
+.standby-devices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: center;
+  margin-top: 4px;
+}
+.standby-dev-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 18px;
+  border-radius: 13px;
+  background: rgba(15, 28, 46, 0.85);
+  border: 1px solid var(--border2);
+  transition: all 0.16s ease;
+}
+.standby-dev-card:hover {
+  border-color: var(--cyanBright);
+  background: var(--cardHov);
+  box-shadow: 0 8px 24px rgba(6, 182, 212, 0.22);
+  transform: translateY(-2px);
+}
+.standby-dev-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: var(--accentBg);
+  border: 1px solid var(--border2);
+  color: var(--cyanBright);
+  display: grid;
+  place-items: center;
+}
+
+#unmute-banner {
+  display: none;
+  position: absolute;
+  bottom: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  padding: 9px 18px;
+  border-radius: 999px;
+  background: rgba(6, 18, 30, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1px solid var(--cyanBright);
+  color: var(--cyanLight);
+  font-weight: 600;
+  box-shadow: 0 8px 24px rgba(6, 182, 212, 0.3);
+  cursor: pointer;
+}
+#unmute-banner.visible { display: inline-flex; align-items: center; gap: 8px; }
+
+/* ── TV Remote / Control Deck ─────────────────────────────────── */
+#tv-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  background: var(--panelGlass);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  flex-shrink: 0;
+}
+
+.ctrl-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  font-size: 12px;
+  font-weight: 600;
+  transition: all 0.14s ease;
+}
+.ctrl-btn:hover:not(:disabled) {
+  background: var(--cardHov);
+  border-color: var(--cyan);
+  color: var(--cyanLight);
+}
+.ctrl-btn.danger:hover:not(:disabled) {
+  background: var(--redBg);
+  border-color: var(--red);
+  color: #fca5a5;
+}
+.ctrl-btn.vlc {
+  display: none;
+}
+
+.vol-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 6px;
+}
+#vol-slider {
+  width: 82px;
+  height: 5px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: rgba(34, 211, 238, 0.22);
+  border-radius: 999px;
+  border: none;
+  cursor: pointer;
+}
+#vol-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cyanBright);
+  border: 2px solid #03131c;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
+#vol-slider::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--cyanBright);
+  border: 2px solid #03131c;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.65);
+  cursor: pointer;
+}
+
+#stream-mode {
+  padding: 6px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+#player-msg {
+  font-size: 11px;
+  color: var(--muted);
+  max-width: 320px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#player-msg.error { color: #fca5a5; }
+
+/* ── Right: TV Channel Guide Sidebar ──────────────────────────── */
+#guide-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: linear-gradient(180deg, rgba(10, 20, 33, 0.96) 0%, rgba(6, 13, 23, 0.98) 100%);
+  border-inline-start: 1px solid var(--border);
+}
+
+.guide-header {
+  padding: 13px 13px 11px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: rgba(15, 28, 46, 0.45);
+}
+
+.guide-sat-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#sat-select {
+  flex: 1;
+  padding: 7px 10px;
+  font-size: 12px;
+  font-weight: 600;
+}
+#ch-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--cyanLight);
+  background: var(--accentBg);
+  border: 1px solid var(--border);
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+.search-wrap .search-icon {
+  position: absolute;
+  inset-inline-start: 10px;
+  color: var(--dim);
+  pointer-events: none;
+}
+.search-wrap kbd {
+  position: absolute;
+  inset-inline-end: 9px;
+  font-family: var(--mono);
+  font-size: 10px;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  pointer-events: none;
+}
+#filter-input {
+  width: 100%;
+  padding-block: 8px;
+  padding-inline-start: 32px;
+  padding-inline-end: 34px;
+  font-size: 13px;
+}
+
+.filter-pills {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.fpill {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--muted);
+  transition: all 0.14s ease;
+}
+.fpill:hover { color: var(--text); border-color: var(--border2); }
+.fpill.on {
+  background: var(--accentBg);
+  border-color: var(--cyanBright);
+  color: var(--cyanLight);
+  box-shadow: 0 0 10px rgba(6, 182, 212, 0.22);
+}
+.fpill.sametp.on {
+  background: var(--greenBg);
+  border-color: var(--green);
+  color: var(--greenBright);
+  box-shadow: 0 0 10px rgba(16, 185, 129, 0.2);
+}
+
+#ch-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+#ch-list::-webkit-scrollbar { width: 7px; }
+#ch-list::-webkit-scrollbar-track { background: transparent; }
+#ch-list::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.22);
+  border-radius: 4px;
+}
+#ch-list::-webkit-scrollbar-thumb:hover { background: rgba(34, 211, 238, 0.4); }
+
+.ch-card {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: rgba(15, 28, 46, 0.72);
+  border: 1px solid rgba(34, 211, 238, 0.06);
+  cursor: pointer;
+  transition: background 0.14s, border-color 0.14s, transform 0.12s;
+}
+.ch-card:hover {
+  background: var(--cardHov);
+  border-color: rgba(34, 211, 238, 0.26);
+}
+.ch-card.same-tp {
+  border-color: rgba(16, 185, 129, 0.28);
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.09) 0%, rgba(15, 28, 46, 0.75) 50%);
+}
+.ch-card.watching {
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.22) 0%, rgba(19, 35, 56, 0.92) 85%);
+  border-color: var(--cyanBright);
+  box-shadow: 0 0 16px rgba(6, 182, 212, 0.18);
+}
+.ch-card.tv-live {
+  box-shadow: inset 3px 0 0 var(--amber);
+}
+[dir="rtl"] .ch-card.tv-live {
+  box-shadow: inset -3px 0 0 var(--amber);
+}
+.ch-card.watching.tv-live {
+  box-shadow: inset 3px 0 0 var(--amber), 0 0 16px rgba(6, 182, 212, 0.18);
+}
+[dir="rtl"] .ch-card.watching.tv-live {
+  box-shadow: inset -3px 0 0 var(--amber), 0 0 16px rgba(6, 182, 212, 0.18);
+}
+.ch-card.switching { opacity: 0.55; }
+
+.ch-num {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  text-align: center;
+  padding: 4px 0;
+  border-radius: 7px;
+  background: rgba(4, 8, 14, 0.45);
+}
+.ch-card.watching .ch-num {
+  color: var(--cyanLight);
+  background: rgba(6, 182, 212, 0.18);
+}
+
+.ch-main { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.ch-title {
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.ch-sub {
+  font-size: 11px;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ch-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.ch-act-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 26px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--border);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text);
+  transition: all 0.14s;
+}
+.ch-act-btn:hover {
+  background: var(--cyanBright);
+  border-color: var(--cyanBright);
+  color: #03151e;
+}
+.ch-act-btn.tv:hover {
+  background: var(--amber);
+  border-color: var(--amber);
+  color: #1c1000;
+}
+
+/* ── Info / Export Modal ──────────────────────────────────────── */
+#info-modal,
+#conn-error-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(2, 6, 12, 0.78);
+  backdrop-filter: blur(8px);
+  z-index: 60;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+#conn-error-modal { z-index: 80; }
+#info-modal.open,
+#conn-error-modal.open { display: flex; }
+.modal-card.err-card { max-width: 440px; border-color: rgba(239, 68, 68, 0.42); box-shadow: 0 24px 64px rgba(0,0,0,0.82), 0 0 28px rgba(239, 68, 68, 0.18); }
+.err-alert-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.err-alert-icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  background: var(--redBg);
+  border: 1px solid rgba(239, 68, 68, 0.45);
+  color: #fca5a5;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.err-alert-msg {
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+  word-break: break-word;
+}
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+.modal-card {
+  width: 100%;
+  max-width: 560px;
+  max-height: 82vh;
+  background: var(--panel);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.75), 0 0 32px rgba(6, 182, 212, 0.16);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.modal-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(15, 28, 46, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.modal-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.modal-logo {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 1px solid var(--border2);
+  object-fit: cover;
+}
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.info-grid {
+  display: grid;
+  grid-template-columns: 150px 1fr;
+  gap: 7px 12px;
+  font-size: 12px;
+  padding: 12px;
+  background: var(--panel2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.info-k { color: var(--cyanLight); font-weight: 600; }
+.info-v { font-family: var(--mono); word-break: break-all; color: var(--text); direction: ltr; unicode-bidi: isolate; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── Top Header ──────────────────────────────────────────── -->
+  <header id="topbar">
+    <div class="brand">
+      <div class="brand-logo-wrap">
+        <img src="/logo.png" alt="GM-PCScreen Logo" class="brand-logo">
+      </div>
+      <div>
+        <div class="brand-title">GM-PCScreen</div>
+        <span class="brand-sub" data-i18n="brandSub">Satellite Live TV</span>
+      </div>
+    </div>
+
+    <div class="device-bar" id="device-bar">
+      <span style="color:var(--muted);font-size:12px;" data-i18n="scanningLan">Scanning LAN…</span>
+    </div>
+
+    <button class="btn-pill" id="btn-scan" onclick="scanNetwork()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+      <span data-i18n="scan">Scan</span>
+    </button>
+    <button class="btn-pill" id="btn-manual-ip" onclick="toggleManualBox()">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 12h.01M10 12h.01M14 12h.01M18 12h.01"/></svg>
+      <span data-i18n="ipBtn">IP</span>
+    </button>
+
+    <div id="conn-progress">
+      <progress id="prog" max="100" value="0"></progress>
+      <span id="prog-text" data-i18n="connecting">Connecting…</span>
+      <button class="btn-cancel-inline" id="btn-cancel-conn" onclick="cancelConnect()" data-i18n-title="cancelLoading" title="Cancel loading">✕ <span data-i18n="cancel">Cancel</span></button>
+    </div>
+
+    <div class="tv-air-pill" id="tv-air-pill" data-i18n-title="tvAirTitle" title="Channel currently playing on the physical TV">
+      <span class="tv-air-tag"><span class="tv-air-dot"></span><span data-i18n="tvTag">TV</span></span>
+      <span class="tv-air-name" id="np-name">—</span>
+      <span class="tv-air-meta ltr-num" id="np-meta"></span>
+      <button class="icon-btn-tiny" onclick="refreshNowPlaying()" data-i18n-title="refreshTvStatus" title="Refresh TV status">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+      </button>
+    </div>
+
+    <div class="topbar-right">
+      <select id="lang-select" onchange="setLanguage(this.value)" data-i18n-title="languageLabel" title="Language">
+        <option value="en">English</option>
+      </select>
+      <button class="btn-pill" id="btn-info" onclick="openInfoModal()" disabled>
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
+        <span data-i18n="info">Info</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Manual IP Popover -->
+  <div id="manual-box">
+    <input id="inp-host" placeholder="192.168.100.9" value="192.168.100.9">
+    <input id="inp-port" type="number" value="20000">
+    <button class="btn-pill primary" id="btn-manual-connect" onclick="connectManual()" data-i18n="connect">Connect</button>
+    <button class="btn-pill" onclick="toggleManualBox(false)">✕</button>
+  </div>
+
+  <!-- ── Main TV + Guide ─────────────────────────────────────── -->
+  <main id="workspace">
+
+    <!-- Left: TV Screen & Remote Controls -->
+    <section id="tv-stage">
+      <div id="tv-bezel">
+        <video id="tv-video" autoplay playsinline></video>
+
+        <!-- OSD Overlay -->
+        <div id="tv-osd">
+          <div class="osd-top">
+            <div class="osd-ch-box">
+              <div class="osd-ch-title">
+                <span class="osd-ch-num ltr-num" id="osd-num">—</span>
+                <span id="osd-name" data-i18n="noChannelPlaying">No channel playing</span>
+              </div>
+              <div class="osd-meta-row" id="osd-meta"></div>
+            </div>
+            <div class="osd-badges" id="osd-badges"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#bfe7f7;">
+            <span id="osd-codec-note"></span>
+            <span data-i18n="osdKeysHint">Keys: ↑/↓ select · Enter watch · M mute · F fullscreen</span>
+          </div>
+        </div>
+
+        <!-- Standby / Welcome Screen -->
+        <div id="tv-standby">
+          <div class="standby-emblem">
+            <div class="standby-emblem-inner">
+              <img src="/logo.png" alt="GM-PCScreen Logo" class="standby-logo-img">
+            </div>
+            <div class="standby-status-chip" id="standby-icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+            </div>
+          </div>
+          <div class="standby-title" id="standby-title" data-i18n="standbySearchingTitle">Looking for receivers on your network…</div>
+          <div class="standby-sub" id="standby-sub" data-i18n="standbySearchingSub">
+            Turn on your satellite receiver on the same Wi-Fi/LAN. Discovered receivers appear below—click one to load channels and watch live.
+          </div>
+          <div class="standby-devices" id="standby-devices"></div>
+        </div>
+
+        <button id="unmute-banner" onclick="unmuteVideo()">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+          <span data-i18n="unmuteAudio">Click to Unmute Audio</span>
+        </button>
+      </div>
+
+      <!-- TV Control Deck -->
+      <div id="tv-controls">
+        <div class="ctrl-group">
+          <button class="ctrl-btn" id="btn-prev" onclick="stepChannel(-1)" disabled data-i18n-title="prevChannelTitle" title="Previous channel">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+            <span data-i18n="chMinus">Ch-</span>
+          </button>
+          <button class="ctrl-btn" id="btn-playpause" onclick="togglePlayPause()" disabled data-i18n-title="playPauseTitle" title="Play / Pause">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+          </button>
+          <button class="ctrl-btn" id="btn-next" onclick="stepChannel(1)" disabled data-i18n-title="nextChannelTitle" title="Next channel">
+            <span data-i18n="chPlus">Ch+</span>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          </button>
+
+          <div class="vol-wrap">
+            <button class="ctrl-btn" id="btn-mute" onclick="toggleMute()" style="padding:6px 8px;" data-i18n-title="muteTitle" title="Mute / Unmute (M)"></button>
+            <input id="vol-slider" type="range" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)">
+          </div>
+
+          <button class="ctrl-btn" onclick="toggleFullscreen()" data-i18n-title="fullscreenTitle" title="Fullscreen (F)">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+            <span data-i18n="full">Full</span>
+          </button>
+        </div>
+
+        <div class="ctrl-group">
+          <select id="stream-mode" onchange="onModeChange()" data-i18n-title="streamModeTitle" title="Stream decoding mode">
+            <option value="auto" data-i18n="modeAuto">Auto (Direct → AAC)</option>
+            <option value="raw" data-i18n="modeRaw">Direct MPEG-TS</option>
+            <option value="aac" data-i18n="modeAac">Compat Audio (AAC)</option>
+            <option value="transcode" data-i18n="modeTranscode">Full Compat (H.264)</option>
+          </select>
+
+          <button class="ctrl-btn vlc" id="btn-vlc" onclick="openInVlc()" disabled hidden title="Launch in VLC">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L6 20h12L12 2z"/><path d="M8.5 12h7"/><path d="M7.3 16h9.4"/></svg>
+            <span>VLC</span>
+          </button>
+          <button class="ctrl-btn danger" id="btn-stop" onclick="stopStream()" disabled>
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>
+            <span data-i18n="stop">Stop</span>
+          </button>
+        </div>
+
+        <span id="player-msg" data-i18n="ready">Ready</span>
+      </div>
+    </section>
+
+    <!-- Right: Channel Guide -->
+    <aside id="guide-panel">
+      <div class="guide-header">
+        <div class="guide-sat-row">
+          <select id="sat-select" onchange="selectSat(this.value)">
+            <option value="__ALL__" data-i18n="allSatellites">All Satellites</option>
+          </select>
+          <span id="ch-count" class="ltr-num">0 ch</span>
+        </div>
+        <div class="search-wrap">
+          <svg class="icon search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="filter-input" data-i18n-placeholder="searchPlaceholder" placeholder="Search channels…" oninput="applyFilter()">
+          <kbd>/</kbd>
+        </div>
+        <div class="filter-pills">
+          <button class="fpill sametp" id="tog-sametp" onclick="toggleFilter('sametp')" data-i18n="filterSameTp" data-i18n-title="filterSameTpTitle" title="Channels on the same transponder as the TV (play without switching TV)">Same TP</button>
+          <button class="fpill" id="tog-tv" onclick="toggleFilter('tv')" data-i18n="filterTv">TV</button>
+          <button class="fpill" id="tog-hd" onclick="toggleFilter('hd')" data-i18n="filterHd">HD</button>
+          <button class="fpill" id="tog-fta" onclick="toggleFilter('fta')" data-i18n="filterFta">FTA</button>
+          <button class="fpill" id="tog-radio" onclick="toggleFilter('radio')" data-i18n="filterRadio">Radio</button>
+        </div>
+      </div>
+
+      <div id="ch-list">
+        <div style="padding:36px 16px;text-align:center;color:var(--muted);" data-i18n="guideConnectPrompt">
+          Connect to a receiver to browse the TV guide.
+        </div>
+      </div>
+    </aside>
+
+  </main>
+</div>
+
+<!-- Connection Error Modal -->
+<div id="conn-error-modal">
+  <div class="modal-card err-card" role="alertdialog" aria-modal="true" aria-labelledby="conn-error-title" aria-describedby="conn-error-msg">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <img src="/logo.png" alt="Logo" class="modal-logo">
+        <strong id="conn-error-title" data-i18n="connErrorTitle">Connection Failed</strong>
+      </div>
+    </div>
+    <div class="modal-body">
+      <div class="err-alert-row">
+        <div class="err-alert-icon">
+          <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+        </div>
+        <div class="err-alert-msg" id="conn-error-msg">Not connected to any receiver.</div>
+      </div>
+      <div class="modal-actions">
+        <button class="btn-pill primary" id="btn-conn-error-ok" onclick="confirmConnectionError()" data-i18n="okBackToDevices">OK — Back to Devices</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Device Info Modal -->
+<div id="info-modal" onclick="if(event.target===this) closeInfoModal()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <div class="modal-title-wrap">
+        <img src="/logo.png" alt="Logo" class="modal-logo">
+        <strong data-i18n="receiverInfoTitle">Receiver Information</strong>
+      </div>
+      <div style="display:flex;gap:8px;">
+        <button class="btn-pill" onclick="saveJSON()">↓ <span data-i18n="exportJson">Export JSON</span></button>
+        <button class="btn-pill" onclick="closeInfoModal()">✕</button>
+      </div>
+    </div>
+    <div class="modal-body" id="info-body"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ── Icons ─────────────────────────────────────────────────────────────────────
+const ICONS = {
+  scan: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>`,
+  tv: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="15" rx="2" ry="2"/><polyline points="17 2 12 7 7 2"/></svg>`,
+  radio: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/></svg>`,
+  volOn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>`,
+  volOff: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+  play: `<svg class="icon-sm" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  playBtn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>`,
+  pauseBtn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`,
+  tvSmall: `<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>`,
+};
+
+function setMuteIcon(muted) {
+  document.getElementById("btn-mute").innerHTML = muted ? ICONS.volOff : ICONS.volOn;
+}
+function updatePlayPauseIcon() {
+  const btn = document.getElementById("btn-playpause");
+  const isPlaying = Boolean(_watchingSid && !videoEl.paused);
+  btn.innerHTML = isPlaying ? ICONS.pauseBtn : ICONS.playBtn;
+  const label = isPlaying ? t("pause", "Pause") : t("play", "Play");
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+}
+function setStandbyIcon(kind) {
+  document.getElementById("standby-icon").innerHTML = ICONS[kind] || ICONS.scan;
+}
+
+// ── State ─────────────────────────────────────────────────────────────────────
+let capabilities     = { mpegts: true, ffmpeg: false, vlc: false };
+let discoveredList   = [];
+let allChannels      = [];
+let filteredChannels = [];
+let bySat            = {};
+let transponders     = [];
+let satellites       = [];
+let stbInfo          = {};
+let activeSat        = "__ALL__";
+let filters          = { sametp: false, tv: false, hd: false, fta: false, radio: false };
+
+let _connectedHost   = null;
+let _connectedPort   = 20000;
+let _isConnecting    = false;
+let _connectingHost  = null;
+let _currentTpIndex  = null;
+let _watchingSid     = null;
+let _watchingResult  = null;
+let _selectedIdx     = -1;
+
+let sseSource        = null;
+let _pollTimer       = null;
+let _keepAliveTimer  = null;
+let _osdTimer        = null;
+
+let tsPlayer         = null;
+let _activeMode      = "raw";
+let _fallbackStage   = 0;
+let _playWatchdog    = null;
+
+// ── i18n State ────────────────────────────────────────────────────────────────
+let _locales         = [];
+let _currentLang     = "en";
+let _enStrings       = {};
+let _i18nStrings     = {};
+let _enStbKeys       = {};
+let _i18nStbKeys     = {};
+let _isScanning      = false;
+let _lastStandbyMode = "searching"; // searching | noDevice | select | loading | ready | cancelled | stopped
+
+function t(key, vars = null, fallback = null) {
+  let str = _i18nStrings[key] ?? _enStrings[key] ?? fallback ?? key;
+  if (vars) {
+    for (const [k, v] of Object.entries(vars)) {
+      str = str.replace(new RegExp(`\\{${k}\\}`, "g"), String(v ?? ""));
+    }
+  }
+  return str;
+}
+
+function tStbKey(key) {
+  if (_i18nStbKeys[key]) return _i18nStbKeys[key];
+  const norm = (s) => String(s).toLowerCase().replace(/[\s_-]+/g, "");
+  const target = norm(key);
+  for (const [k, v] of Object.entries(_i18nStbKeys)) {
+    if (norm(k) === target) return v;
+  }
+  if (_enStbKeys[key]) return _enStbKeys[key];
+  for (const [k, v] of Object.entries(_enStbKeys)) {
+    if (norm(k) === target) return v;
+  }
+  return String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+}
+
+async function refreshLocalesList() {
+  try {
+    const res = await fetch("/api/locales", { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    const next = data.locales || [];
+    const prevKey = _locales.map(l => `${l.code}:${l.nativeName || l.name}`).join("|");
+    const nextKey = next.map(l => `${l.code}:${l.nativeName || l.name}`).join("|");
+    if (prevKey === nextKey && _locales.length) return;
+    _locales = next;
+    const sel = document.getElementById("lang-select");
+    if (_locales.length) {
+      sel.innerHTML = _locales.map(l =>
+        `<option value="${esc(l.code)}">${esc(l.nativeName || l.name || l.code)}</option>`
+      ).join("");
+      if (_currentLang && _locales.some(l => l.code === _currentLang)) {
+        sel.value = _currentLang;
+      }
+    }
+  } catch (_) {}
+}
+
+async function initI18n() {
+  await refreshLocalesList();
+
+  const sel = document.getElementById("lang-select");
+  sel.addEventListener("focus", refreshLocalesList);
+
+  try {
+    const enRes = await fetch("/locales/en.json");
+    if (enRes.ok) {
+      const enData = await enRes.json();
+      _enStrings = enData.strings || {};
+      _enStbKeys = enData.stbKeys || {};
+    }
+  } catch (_) {}
+
+  const saved = localStorage.getItem("gm-pcscreen-lang");
+  const available = new Set(_locales.map(l => l.code));
+  const initial = (saved && available.has(saved)) ? saved : (available.has("en") ? "en" : (_locales[0]?.code || "en"));
+  await setLanguage(initial, false);
+}
+
+async function setLanguage(code, persist = true) {
+  let localeData = null;
+  try {
+    const res = await fetch(`/locales/${encodeURIComponent(code)}.json`);
+    if (res.ok) localeData = await res.json();
+  } catch (_) {}
+
+  if (!localeData && code !== "en") {
+    code = "en";
+    try {
+      const res = await fetch("/locales/en.json");
+      if (res.ok) localeData = await res.json();
+    } catch (_) {}
+  }
+
+  _currentLang = code;
+  _i18nStrings = { ..._enStrings, ...(localeData?.strings || {}) };
+  _i18nStbKeys = { ..._enStbKeys, ...(localeData?.stbKeys || {}) };
+  const metaDir = localeData?.meta?.dir === "rtl" ? "rtl" : "ltr";
+  document.documentElement.lang = code;
+  document.documentElement.dir = metaDir;
+
+  const sel = document.getElementById("lang-select");
+  if (sel && sel.value !== code) sel.value = code;
+  if (persist) localStorage.setItem("gm-pcscreen-lang", code);
+
+  applyTranslations();
+}
+
+function applyTranslations() {
+  document.querySelectorAll("[data-i18n]").forEach(el => {
+    const key = el.getAttribute("data-i18n");
+    el.textContent = t(key, null, el.textContent);
+  });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => {
+    const key = el.getAttribute("data-i18n-title");
+    el.title = t(key, null, el.title);
+  });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    el.placeholder = t(key, null, el.placeholder);
+  });
+
+  // Update scan button text based on current state
+  const scanBtn = document.getElementById("btn-scan");
+  if (scanBtn) {
+    scanBtn.innerHTML = `${ICONS.scan}<span>${esc(_isScanning ? t("scanning") : t("scan"))}</span>`;
+  }
+
+  updatePlayPauseIcon();
+  renderDiscoveredDevices();
+
+  if (_connectedHost) {
+    populateSatSelect();
+    selectSat(activeSat);
+  } else {
+    document.getElementById("sat-select").innerHTML =
+      `<option value="__ALL__">${esc(t("allSatellites"))}</option>`;
+    document.getElementById("ch-count").textContent = t("chCount", { count: 0 });
+    document.getElementById("ch-list").innerHTML =
+      `<div style="padding:36px 16px;text-align:center;color:var(--muted);">${esc(t("guideConnectPrompt"))}</div>`;
+  }
+
+  if (_watchingSid && _watchingResult) {
+    const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+    if (ch) updateOsd(ch, _watchingResult);
+  }
+
+  // Keep standby title/subtitle translated if visible
+  if (!_watchingSid && !_isConnecting && !_connectedHost) {
+    if (_lastStandbyMode === "cancelled") {
+      document.getElementById("standby-title").textContent = t("standbyCancelledTitle");
+      document.getElementById("standby-sub").textContent = t("standbyCancelledSub");
+    } else if (_lastStandbyMode === "stopped") {
+      document.getElementById("standby-title").textContent = t("standbyStoppedTitle");
+      document.getElementById("standby-sub").textContent = t("standbyStoppedSub");
+    } else if (_lastStandbyMode === "noDevice") {
+      document.getElementById("standby-title").textContent = t("standbyNoDeviceTitle");
+      document.getElementById("standby-sub").textContent = t("standbySelectSub");
+    } else if (discoveredList.length) {
+      document.getElementById("standby-title").textContent = t("standbySelectTitle");
+      document.getElementById("standby-sub").textContent = t("standbySelectSub");
+    } else {
+      document.getElementById("standby-title").textContent = t("standbySearchingTitle");
+      document.getElementById("standby-sub").textContent = t("standbySearchingSub");
+    }
+  } else if (!_watchingSid && _connectedHost) {
+    const playing = allChannels.find(c => c.Playing === 1);
+    document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
+    document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
+    document.getElementById("standby-devices").innerHTML = playing
+      ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
+      : "";
+  }
+
+  if (document.getElementById("info-modal").classList.contains("open")) {
+    openInfoModal();
+  }
+}
+
+const videoEl = document.getElementById("tv-video");
+
+// ── Boot ──────────────────────────────────────────────────────────────────────
+(async function init() {
+  setMuteIcon(false);
+  updatePlayPauseIcon();
+  await initI18n();
+  try {
+    const capRes = await fetch("/api/capabilities");
+    if (capRes.ok) capabilities = await capRes.json();
+  } catch (_) {}
+
+  if (!capabilities.ffmpeg) {
+    const sel = document.getElementById("stream-mode");
+    sel.innerHTML = `<option value="raw" data-i18n="modeRaw">${esc(t("modeRaw"))}</option>`;
+  }
+
+  await scanNetwork(true);
+  scanNetwork(false);
+})();
+
+// ── LAN Discovery ─────────────────────────────────────────────────────────────
+async function scanNetwork(quick = false) {
+  if (_isConnecting) return;
+  const btn = document.getElementById("btn-scan");
+  if (!quick) {
+    _isScanning = true;
+    btn.disabled = true;
+    btn.innerHTML = `${ICONS.scan}<span>${esc(t("scanning"))}</span>`;
+  }
+  try {
+    const resp = await fetch(`/api/discover${quick ? "?quick=1" : ""}`);
+    const data = await resp.json();
+    discoveredList = data.devices || [];
+    renderDiscoveredDevices();
+  } catch (e) {
+    setPlayerMsg(t("msgScanError", { err: e.message }), true);
+  } finally {
+    if (!quick) _isScanning = false;
+    if (!quick && !_isConnecting) {
+      btn.disabled = false;
+      btn.innerHTML = `${ICONS.scan}<span>${esc(t("scan"))}</span>`;
+    }
+  }
+}
+
+function setConnectingUi(active, host = null) {
+  _isConnecting = active;
+  _connectingHost = active ? host : null;
+
+  const scanBtn = document.getElementById("btn-scan");
+  const ipBtn = document.getElementById("btn-manual-ip");
+  const manualConnBtn = document.getElementById("btn-manual-connect");
+  const cancelBtn = document.getElementById("btn-cancel-conn");
+  const progWrap = document.getElementById("conn-progress");
+
+  scanBtn.disabled = active;
+  if (!active) scanBtn.innerHTML = `${ICONS.scan}<span>${esc(t("scan"))}</span>`;
+  ipBtn.disabled = active;
+  manualConnBtn.disabled = active;
+  if (active) toggleManualBox(false);
+
+  cancelBtn.disabled = false;
+  cancelBtn.innerHTML = `✕ <span>${esc(t("cancel"))}</span>`;
+  progWrap.classList.toggle("visible", active);
+  renderDiscoveredDevices();
+}
+
+function renderDiscoveredDevices() {
+  const bar = document.getElementById("device-bar");
+  const standbyList = document.getElementById("standby-devices");
+
+  if (!discoveredList.length && !_isConnecting) {
+    bar.innerHTML = `<span style="color:var(--muted);font-size:12px;">${esc(t("noReceiverYet"))}</span>`;
+    if (!_connectedHost) {
+      _lastStandbyMode = "noDevice";
+      document.getElementById("standby-title").textContent = t("standbyNoDeviceTitle");
+      standbyList.innerHTML = `
+        <button class="btn-pill primary" onclick="scanNetwork(false)">${ICONS.scan}<span>${esc(t("scanNetworkBtn"))}</span></button>
+        <button class="btn-pill" onclick="toggleManualBox(true)">${esc(t("enterIpBtn"))}</button>`;
+    }
+    return;
+  }
+
+  if (!discoveredList.length && _isConnecting) {
+    bar.innerHTML = `<button class="dev-pill loading" disabled>
+      <span class="dev-dot"></span>
+      <span>${esc(t("connectingPill"))}</span>
+      <span class="ltr-num" style="font-family:var(--mono);font-size:11px;color:var(--muted)">${esc(_connectingHost)}</span>
+    </button>`;
+  } else {
+    bar.innerHTML = discoveredList.map(d => {
+      const active = !_isConnecting && d.host === _connectedHost;
+      const loading = _isConnecting && d.host === _connectingHost;
+      return `<button class="dev-pill${active ? " connected" : ""}${loading ? " loading" : ""}"
+                      ${_isConnecting ? "disabled" : ""}
+                      onclick="connectTo('${esc(d.host)}', ${d.port || 20000})">
+        <span class="dev-dot"></span>
+        <span>${esc(d.model || t("receiverDefault"))}</span>
+        <span class="ltr-num" style="font-family:var(--mono);font-size:11px;color:var(--muted)">${esc(d.host)}</span>
+      </button>`;
+    }).join("");
+  }
+
+  if (_isConnecting && !_watchingSid) {
+    _lastStandbyMode = "loading";
+    setStandbyIcon("scan");
+    document.getElementById("standby-title").textContent = t("standbyLoadingTitle", { host: _connectingHost });
+    document.getElementById("standby-sub").textContent = t("standbyLoadingSub");
+    standbyList.innerHTML = `
+      <button class="btn-pill danger" id="btn-standby-cancel" onclick="cancelConnect()">✕ ${esc(t("cancelLoading"))}</button>`;
+    return;
+  }
+
+  if (!_connectedHost) {
+    _lastStandbyMode = "select";
+    setStandbyIcon("scan");
+    document.getElementById("standby-title").textContent = t("standbySelectTitle");
+    standbyList.innerHTML = discoveredList.map(d => `
+      <button class="standby-dev-card" onclick="connectTo('${esc(d.host)}', ${d.port || 20000})">
+        <span class="standby-dev-icon">${ICONS.tv}</span>
+        <div style="text-align:start;">
+          <div style="font-weight:700;font-size:14px;color:var(--text);">${esc(d.model || t("receiverDefault"))}</div>
+          <div class="ltr-num" style="font-family:var(--mono);font-size:11px;color:var(--cyanLight);">${esc(d.host)}:${d.port || 20000}</div>
+        </div>
+      </button>
+    `).join("");
+  }
+}
+
+function toggleManualBox(force) {
+  if (_isConnecting && force !== false) return;
+  const box = document.getElementById("manual-box");
+  const open = typeof force === "boolean" ? force : !box.classList.contains("open");
+  box.classList.toggle("open", open);
+  if (open) document.getElementById("inp-host").focus();
+}
+
+function connectManual() {
+  if (_isConnecting) return;
+  const host = document.getElementById("inp-host").value.trim();
+  const port = Number(document.getElementById("inp-port").value.trim()) || 20000;
+  if (!host) return;
+  toggleManualBox(false);
+  connectTo(host, port);
+}
+
+// ── Connect & Load Channels ───────────────────────────────────────────────────
+async function connectTo(host, port = 20000) {
+  if (_isConnecting) return;
+  if (sseSource) sseSource.close();
+  stopPolling();
+  stopKeepalive();
+  _connectedHost = null;
+
+  const prog = document.getElementById("prog");
+  const progText = document.getElementById("prog-text");
+  prog.value = 0;
+  progText.textContent = t("connectingTo", { host });
+  setConnectingUi(true, host);
+  setPlayerMsg(t("msgLoadingFrom", { host }));
+
+  sseSource = new EventSource("/api/progress");
+  sseSource.addEventListener("start", () => {
+    if (_isConnecting) progText.textContent = t("authenticating", { host });
+  });
+  sseSource.addEventListener("progress", e => {
+    if (!_isConnecting) return;
+    const { done, total } = JSON.parse(e.data);
+    prog.max = total || 100;
+    prog.value = done;
+    progText.textContent = t("loadingGuide", { done, total });
+  });
+  sseSource.addEventListener("done", async () => {
+    if (sseSource) { sseSource.close(); sseSource = null; }
+    setConnectingUi(false);
+    await loadData(host, port);
+  });
+  sseSource.addEventListener("fetch-cancelled", () => {
+    if (sseSource) { sseSource.close(); sseSource = null; }
+    setConnectingUi(false);
+    resetToDeviceSelection(t("standbyCancelledTitle"), t("standbyCancelledSub"), t("msgCancelled"));
+    _lastStandbyMode = "cancelled";
+  });
+  sseSource.addEventListener("fetch-error", e => {
+    if (sseSource) { sseSource.close(); sseSource = null; }
+    setConnectingUi(false);
+    const msg = e.data ? JSON.parse(e.data).message : t("connErrorTitle");
+    setPlayerMsg(t("msgConnectError", { err: msg }), true);
+    showConnectionErrorPopup(t("connErrorTitle"), msg);
+  });
+  sseSource.addEventListener("sat-switching", e => {
+    const { timeoutMs } = JSON.parse(e.data);
+    setPlayerMsg(t("msgDishRotating", { secs: timeoutMs / 1000 }));
+  });
+  sseSource.addEventListener("sat-progress", e => {
+    const { elapsed, message } = JSON.parse(e.data);
+    setPlayerMsg(t("msgDishMoving", { msg: message, secs: Math.round(elapsed / 1000) }));
+  });
+  sseSource.addEventListener("sat-locked", e => {
+    const { elapsed } = JSON.parse(e.data);
+    setPlayerMsg(t("msgDishLocked", { secs: Math.round(elapsed / 1000) }));
+  });
+
+  try {
+    const resp = await fetch("/api/fetch", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host, port }),
+    });
+    if (!resp.ok) {
+      if (sseSource) { sseSource.close(); sseSource = null; }
+      const err = await resp.json();
+      setConnectingUi(false);
+      setPlayerMsg(t("msgError", { err: err.error }), true);
+      showConnectionErrorPopup(t("connErrorTitle"), err.error || t("connErrorTitle"));
+    }
+  } catch (e) {
+    if (sseSource) { sseSource.close(); sseSource = null; }
+    setConnectingUi(false);
+    setPlayerMsg(t("msgNetworkError", { err: e.message }), true);
+    showConnectionErrorPopup(t("connErrorTitle"), t("msgNetworkError", { err: e.message }));
+  }
+}
+
+async function cancelConnect() {
+  if (!_isConnecting) return;
+  const cancelBtn = document.getElementById("btn-cancel-conn");
+  const standbyCancelBtn = document.getElementById("btn-standby-cancel");
+  cancelBtn.disabled = true;
+  cancelBtn.textContent = t("cancelling");
+  if (standbyCancelBtn) {
+    standbyCancelBtn.disabled = true;
+    standbyCancelBtn.textContent = t("cancelling");
+  }
+
+  if (sseSource) {
+    sseSource.close();
+    sseSource = null;
+  }
+  try {
+    await fetch("/api/fetch/cancel", { method: "POST" });
+  } catch (_) {}
+
+  setConnectingUi(false);
+  resetToDeviceSelection(t("standbyCancelledTitle"), t("standbyCancelledSub"), t("msgCancelled"));
+  _lastStandbyMode = "cancelled";
+}
+
+async function loadData(host, port) {
+  const resp = await fetch("/api/data");
+  if (!resp.ok) return;
+  const data = await resp.json();
+
+  _connectedHost = host;
+  _connectedPort = port;
+  allChannels = data.channels ?? [];
+  bySat = data.bySat ?? {};
+  transponders = data.transponders ?? [];
+  satellites = data.satellites ?? [];
+  stbInfo = data.stb ?? {};
+
+  if (!discoveredList.some(d => d.host === host)) {
+    discoveredList.unshift({ host, port, model: stbInfo.ProductName || t("receiverDefault"), lastSeen: Date.now() });
+  }
+  renderDiscoveredDevices();
+
+  populateSatSelect();
+  document.getElementById("btn-info").disabled = false;
+  document.getElementById("btn-prev").disabled = false;
+  document.getElementById("btn-next").disabled = false;
+
+  const playing = allChannels.find(c => c.Playing === 1);
+  if (playing) {
+    _currentTpIndex = playing._tpIndex ?? null;
+    renderNowPlaying(playing);
+    selectSat(playing._satName || "__ALL__");
+  } else {
+    selectSat("__ALL__");
+  }
+
+  if (!_watchingSid) {
+    _lastStandbyMode = "ready";
+    setStandbyIcon("tv");
+    document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
+    document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
+    document.getElementById("standby-devices").innerHTML = playing
+      ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
+      : "";
+  }
+
+  setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || host, count: allChannels.length }));
+  startPolling(host, port);
+}
+
+// ── TV Now-Playing Poll ───────────────────────────────────────────────────────
+async function refreshNowPlaying() {
+  if (!_connectedHost) return;
+  try {
+    const params = new URLSearchParams({ host: _connectedHost, port: _connectedPort });
+    const resp = await fetch(`/api/now-playing?${params}`);
+    if (!resp.ok) {
+      if (resp.status === 404) {
+        const err = await resp.json().catch(() => ({}));
+        showConnectionErrorPopup(t("connLostTitle"), err.error || t("notConnectedMsg"));
+      }
+      return;
+    }
+    const data = await resp.json();
+    if (data.error && /not connected to any receiver/i.test(data.error)) {
+      showConnectionErrorPopup(t("connLostTitle"), data.error);
+      return;
+    }
+    const { playing } = data;
+    if (!playing) return;
+
+    const prev = allChannels.find(c => c.Playing === 1);
+    const changed = !prev || prev.ServiceID !== playing.ServiceID;
+
+    for (const ch of allChannels) ch.Playing = (ch.ServiceIndex === playing.ServiceIndex) ? 1 : 0;
+    for (const arr of Object.values(bySat)) {
+      for (const ch of arr) ch.Playing = (ch.ServiceIndex === playing.ServiceIndex) ? 1 : 0;
+    }
+
+    const enriched = allChannels.find(c => c.ServiceIndex === playing.ServiceIndex) ?? playing;
+    _currentTpIndex = enriched._tpIndex ?? _currentTpIndex;
+    renderNowPlaying(enriched);
+    if (changed) applyFilter();
+  } catch (_) {}
+}
+
+function startPolling(host, port) {
+  stopPolling();
+  _pollTimer = setInterval(refreshNowPlaying, 5000);
+}
+function stopPolling() {
+  if (_pollTimer) { clearInterval(_pollTimer); _pollTimer = null; }
+}
+
+function renderNowPlaying(ch) {
+  const nameEl = document.getElementById("np-name");
+  const metaEl = document.getElementById("np-meta");
+  if (!ch) { nameEl.textContent = "—"; metaEl.textContent = ""; return; }
+  nameEl.textContent = ch.ServiceName ?? t("unknown");
+  metaEl.textContent = ch._freq ? `${ch._freq} ${ch._pol}` : "";
+}
+
+// ── Channel Guide Filtering & Rendering ───────────────────────────────────────
+function populateSatSelect() {
+  const sel = document.getElementById("sat-select");
+  const opts = [`<option value="__ALL__">${esc(t("allSatellitesCount", { count: allChannels.length }))}</option>`];
+  for (const [satName, chs] of Object.entries(bySat)) {
+    opts.push(`<option value="${esc(satName)}">${esc(satName)} (${chs.length})</option>`);
+  }
+  sel.innerHTML = opts.join("");
+}
+
+function selectSat(id) {
+  activeSat = id;
+  document.getElementById("sat-select").value = id;
+  applyFilter();
+}
+
+function toggleFilter(key) {
+  filters[key] = !filters[key];
+  if (key === "tv" && filters.tv) { filters.radio = false; document.getElementById("tog-radio").classList.remove("on"); }
+  if (key === "radio" && filters.radio) { filters.tv = false; document.getElementById("tog-tv").classList.remove("on"); }
+  document.getElementById(`tog-${key}`).classList.toggle("on", filters[key]);
+  applyFilter();
+}
+
+function applyFilter() {
+  const term = document.getElementById("filter-input").value.trim().toLowerCase();
+  let chs = activeSat === "__ALL__" ? allChannels : (bySat[activeSat] ?? []);
+
+  if (term) chs = chs.filter(c => (c.ServiceName ?? "").toLowerCase().includes(term) || String(c.ServiceIndex ?? "").includes(term));
+  if (filters.sametp && _currentTpIndex != null) chs = chs.filter(c => c._tpIndex === _currentTpIndex);
+  if (filters.tv) chs = chs.filter(c => !c.Radio);
+  if (filters.radio) chs = chs.filter(c => c.Radio);
+  if (filters.hd) chs = chs.filter(c => c.HD);
+  if (filters.fta) chs = chs.filter(c => !c.Scramble);
+
+  filteredChannels = [...chs].sort((a, b) => (a.ServiceIndex ?? 0) - (b.ServiceIndex ?? 0));
+  document.getElementById("ch-count").textContent = t("chCount", { count: filteredChannels.length });
+  renderGuide();
+}
+
+function renderGuide() {
+  const list = document.getElementById("ch-list");
+  if (!filteredChannels.length) {
+    list.innerHTML = `<div style="padding:36px 16px;text-align:center;color:var(--muted);">${esc(t("noChannelsMatch"))}</div>`;
+    return;
+  }
+
+  list.innerHTML = filteredChannels.map((ch, idx) => {
+    const sameTp = _currentTpIndex != null && ch._tpIndex === _currentTpIndex;
+    const isTv = ch.Playing === 1;
+    const isWatching = ch.ServiceID === _watchingSid;
+    const badges = [
+      isTv ? `<span class="badge badge-tv">${esc(t("badgeOnTv"))}</span>` : "",
+      ch.HD ? `<span class="badge badge-hd">${esc(t("badgeHd"))}</span>` : "",
+      ch.Radio ? `<span class="badge badge-radio">${esc(t("badgeRadio"))}</span>` : "",
+      ch.Scramble ? `<span class="badge badge-enc">${esc(t("badgeEnc"))}</span>` : "",
+      sameTp && !isTv ? `<span class="badge badge-indep">${esc(t("badgeSameTp"))}</span>` : "",
+    ].filter(Boolean).join("");
+
+    return `<div class="ch-card${sameTp ? " same-tp" : ""}${isTv ? " tv-live" : ""}${isWatching ? " watching" : ""}"
+                 data-sid="${esc(ch.ServiceID)}" data-idx="${idx}" onclick="onChannelCardClick('${esc(ch.ServiceID)}', ${idx})">
+      <div class="ch-num ltr-num">${ch.ServiceIndex ?? ""}</div>
+      <div class="ch-main">
+        <div class="ch-title"><span>${esc(ch.ServiceName ?? "")}</span></div>
+        <div class="ch-sub">
+          <span>${esc(ch._satName ?? "")}</span>
+          ${ch._freq ? `<span class="ltr-num">· ${ch._freq} ${esc(ch._pol ?? "")}</span>` : ""}
+          ${badges}
+        </div>
+      </div>
+      <div class="ch-actions">
+        <button class="ch-act-btn" title="${esc(sameTp ? t("watchHereIndepTitle") : t("watchHereTuneTitle"))}"
+                onclick="event.stopPropagation(); watchChannel('${esc(ch.ServiceID)}', null, ${idx})">${ICONS.play}</button>
+        <button class="ch-act-btn tv" title="${esc(t("switchTvWatchTitle"))}"
+                onclick="event.stopPropagation(); watchChannel('${esc(ch.ServiceID)}', true, ${idx})">${ICONS.tvSmall}</button>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+function onChannelCardClick(sid, idx) {
+  _selectedIdx = idx;
+  watchChannel(sid, null, idx);
+}
+
+// ── Watch Channel in Web UI ───────────────────────────────────────────────────
+function getPreferredMode(ch) {
+  const sel = document.getElementById("stream-mode").value;
+  if (sel !== "auto") return sel;
+  if (ch?.Radio && capabilities.ffmpeg) return "aac";
+  return "raw";
+}
+
+function onModeChange() {
+  if (!_watchingResult) return;
+  const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+  const mode = getPreferredMode(ch);
+  _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
+  attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, mode), ch, mode);
+}
+
+function buildStreamUrlWithMode(baseUrl, mode) {
+  if (!mode || mode === "raw") return baseUrl;
+  return `${baseUrl}?mode=${encodeURIComponent(mode)}`;
+}
+
+async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
+  if (!_connectedHost) {
+    setPlayerMsg(t("notConnectedMsg"), true);
+    showConnectionErrorPopup(t("notConnectedTitle"), t("notConnectedMsg"));
+    return;
+  }
+
+  const ch = allChannels.find(c => c.ServiceID === serviceId);
+  if (!ch) return;
+  if (listIdx != null) _selectedIdx = listIdx;
+
+  const switchTv = Boolean(forceSwitchTv);
+  const sameTp = _currentTpIndex != null && ch._tpIndex === _currentTpIndex;
+
+  document.querySelectorAll(`.ch-card[data-sid="${serviceId}"]`).forEach(el => el.classList.add("switching"));
+  setPlayerMsg(sameTp && !switchTv
+    ? t("msgStartingIndep", { name: ch.ServiceName })
+    : t("msgTuning", { name: ch.ServiceName }));
+
+  destroyWebPlayer();
+
+  try {
+    const resp = await fetch("/api/channel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ host: _connectedHost, port: _connectedPort, serviceId, switchTv }),
+    });
+    const result = await resp.json();
+    if (!resp.ok) {
+      const msg = t("msgPlayFailed", { err: result.error || t("connErrorTitle") });
+      setPlayerMsg(msg, true);
+      if (isConnectionFailureError(result.error)) {
+        showConnectionErrorPopup(t("connErrorTitle"), msg);
+      }
+      return;
+    }
+
+    _watchingSid = serviceId;
+    _watchingResult = result;
+
+    if (result.tvSwitched) {
+      _currentTpIndex = ch._tpIndex ?? _currentTpIndex;
+      for (const c of allChannels) c.Playing = (c.ServiceID === serviceId) ? 1 : 0;
+      for (const arr of Object.values(bySat)) {
+        for (const c of arr) c.Playing = (c.ServiceID === serviceId) ? 1 : 0;
+      }
+      renderNowPlaying(ch);
+    }
+
+    applyFilter();
+    requestAnimationFrame(() => {
+      const card = document.querySelector(`.ch-card[data-sid="${serviceId}"]`);
+      if (card) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+
+    document.getElementById("btn-playpause").disabled = false;
+    document.getElementById("btn-vlc").disabled = false;
+    document.getElementById("btn-stop").disabled = false;
+
+    updateOsd(ch, result);
+    flashOsd();
+    startKeepalive();
+
+    const mode = getPreferredMode(ch);
+    _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
+    attachWebPlayer(buildStreamUrlWithMode(result.streamUrl, mode), ch, mode);
+
+  } catch (e) {
+    const msg = t("msgPlayFailed", { err: e.message });
+    setPlayerMsg(msg, true);
+    showConnectionErrorPopup(t("connErrorTitle"), msg);
+  } finally {
+    document.querySelectorAll(`.ch-card[data-sid="${serviceId}"]`).forEach(el => el.classList.remove("switching"));
+  }
+}
+
+function destroyWebPlayer() {
+  if (_playWatchdog) { clearTimeout(_playWatchdog); _playWatchdog = null; }
+  document.getElementById("unmute-banner").classList.remove("visible");
+  if (tsPlayer) {
+    try {
+      tsPlayer.pause();
+      tsPlayer.unload();
+      tsPlayer.detachMediaElement();
+      tsPlayer.destroy();
+    } catch (_) {}
+    tsPlayer = null;
+  }
+  videoEl.removeAttribute("src");
+  videoEl.load();
+}
+
+function attachWebPlayer(streamUrl, ch, mode) {
+  destroyWebPlayer();
+  _activeMode = mode;
+
+  const standby = document.getElementById("tv-standby");
+  if (ch?.Radio) {
+    standby.classList.remove("hidden");
+    setStandbyIcon("radio");
+    document.getElementById("standby-title").textContent = ch.ServiceName;
+    document.getElementById("standby-sub").textContent = t("msgRadioPlaying", { mode: mode.toUpperCase() });
+    document.getElementById("standby-devices").innerHTML = "";
+  } else {
+    standby.classList.add("hidden");
+  }
+
+  document.getElementById("osd-codec-note").textContent =
+    mode === "raw" ? t("msgDirectTs") : (mode === "aac" ? t("msgCompatAac") : t("msgFullTranscode"));
+
+  if (typeof mpegts === "undefined" || !mpegts.isSupported()) {
+    setPlayerMsg(t("msgMseUnsupported"), true);
+    return;
+  }
+
+  const player = mpegts.createPlayer({
+    type: "mpegts",
+    isLive: true,
+    url: streamUrl,
+  }, {
+    enableWorker: false,
+    liveBufferLatencyChasing: true,
+    liveBufferLatencyMaxLatency: 2.2,
+    liveBufferLatencyMinRemain: 0.4,
+    lazyLoad: false,
+  });
+
+  // Assign tsPlayer BEFORE load() so early synchronous/async events match
+  tsPlayer = player;
+  player.attachMediaElement(videoEl);
+
+  player.on(mpegts.Events.ERROR, (errType, errDetail) => {
+    if (tsPlayer !== player) return;
+    const detailStr = typeof errDetail === "object" ? (errDetail?.msg || JSON.stringify(errDetail)) : String(errDetail);
+    console.warn("mpegts error:", errType, detailStr);
+    tryAutoFallback(ch, `${errType}: ${detailStr}`);
+  });
+
+  player.on(mpegts.Events.MEDIA_INFO, (info) => {
+    if (tsPlayer !== player) return;
+    const parts = [];
+    if (info.videoCodec) parts.push(info.videoCodec);
+    if (info.audioCodec) parts.push(info.audioCodec);
+    if (info.width && info.height) parts.push(`${info.width}×${info.height}`);
+    if (parts.length) {
+      document.getElementById("osd-codec-note").textContent = `${parts.join(" · ")} (${mode})`;
+    }
+    // If a TV channel has no recognized video codec (e.g. MPEG-2 ignored by mpegts.js), jump to transcode
+    if (!ch?.Radio && !info.videoCodec && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
+      _fallbackStage = 1; // tryAutoFallback advances 1 -> 2 (transcode)
+      tryAutoFallback(ch, "Unsupported video codec");
+      return;
+    }
+    setPlayerMsg(t("msgPlaying", { name: ch.ServiceName, info: parts.join(" / ") || mode }));
+  });
+
+  player.load();
+  videoEl.play().catch(err => {
+    if (err.name === "NotAllowedError") {
+      videoEl.muted = true;
+      setMuteIcon(true);
+      document.getElementById("unmute-banner").classList.add("visible");
+      videoEl.play().catch(() => {});
+    }
+  });
+
+  // Watchdog: if video still hasn't produced frames in 5s, auto-advance fallback mode
+  if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
+    _playWatchdog = setTimeout(() => {
+      if (tsPlayer !== player) return;
+      if (videoEl.readyState < 2 || videoEl.videoWidth === 0) {
+        tryAutoFallback(ch, "No decoded video frames");
+      }
+    }, 5000);
+  }
+
+  setPlayerMsg(t("msgBuffering", { name: ch.ServiceName, mode }));
+}
+
+function tryAutoFallback(ch, reason) {
+  const sel = document.getElementById("stream-mode").value;
+  if (sel === "auto" && capabilities.ffmpeg && _watchingResult) {
+    if (_fallbackStage === 0) {
+      _fallbackStage = 1;
+      setPlayerMsg(t("msgFallbackAac", { reason }));
+      attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, "aac"), ch, "aac");
+      return;
+    }
+    if (_fallbackStage === 1) {
+      _fallbackStage = 2;
+      setPlayerMsg(t("msgFallbackTranscode"));
+      attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, "transcode"), ch, "transcode");
+      return;
+    }
+  }
+  setPlayerMsg(t("msgPlaybackError", { reason }), true);
+}
+
+videoEl.addEventListener("error", () => {
+  if (!_watchingSid || !tsPlayer) return;
+  const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+  tryAutoFallback(ch, "Video element error");
+});
+
+function updateOsd(ch, result) {
+  document.getElementById("osd-num").textContent = ch.ServiceIndex ?? "—";
+  document.getElementById("osd-name").textContent = ch.ServiceName ?? "";
+  document.getElementById("osd-meta").innerHTML = [
+    ch._satName ? `<span>${esc(ch._satName)}</span>` : "",
+    ch._freq ? `<span class="ltr-num">· ${ch._freq} MHz ${esc(ch._pol)} ${ch._sr ?? ""}</span>` : "",
+  ].join(" ");
+
+  const badges = [];
+  if (result.tvSwitched) {
+    badges.push(`<span class="badge badge-tv">${esc(t("badgeTvTuned"))}</span>`);
+  } else {
+    badges.push(`<span class="badge badge-indep">${esc(t("badgeTvUnchanged"))}</span>`);
+  }
+  if (ch.HD) badges.push(`<span class="badge badge-hd">${esc(t("badgeHd"))}</span>`);
+  if (ch.ModulationSystem === 1) badges.push(`<span class="badge badge-s2">DVB-S2</span>`);
+  document.getElementById("osd-badges").innerHTML = badges.join("");
+}
+
+let _lastMouseX = null;
+let _lastMouseY = null;
+
+function flashOsd(durationMs = 3000) {
+  const bezel = document.getElementById("tv-bezel");
+  bezel.classList.add("show-osd");
+  bezel.classList.remove("cursor-hidden");
+  if (_osdTimer) clearTimeout(_osdTimer);
+  _osdTimer = setTimeout(() => {
+    bezel.classList.remove("show-osd");
+    if (document.fullscreenElement === bezel && _watchingSid) {
+      bezel.classList.add("cursor-hidden");
+    }
+  }, durationMs);
+}
+
+function hideOsdImmediate() {
+  const bezel = document.getElementById("tv-bezel");
+  if (_osdTimer) { clearTimeout(_osdTimer); _osdTimer = null; }
+  bezel.classList.remove("show-osd", "cursor-hidden");
+}
+
+(function bindOsdAutoHide() {
+  const bezel = document.getElementById("tv-bezel");
+  bezel.addEventListener("mousemove", e => {
+    if (e.clientX === _lastMouseX && e.clientY === _lastMouseY) return;
+    _lastMouseX = e.clientX;
+    _lastMouseY = e.clientY;
+    if (_watchingSid) flashOsd(2500);
+  });
+  bezel.addEventListener("mousedown", () => {
+    if (_watchingSid) flashOsd(2500);
+  });
+  bezel.addEventListener("mouseleave", () => {
+    if (document.fullscreenElement !== bezel) {
+      hideOsdImmediate();
+    }
+  });
+  document.addEventListener("fullscreenchange", () => {
+    if (document.fullscreenElement === bezel) {
+      if (_watchingSid) flashOsd(2500);
+    } else {
+      bezel.classList.remove("cursor-hidden");
+    }
+  });
+})();
+
+// ── TV Remote Actions ─────────────────────────────────────────────────────────
+function stepChannel(delta) {
+  if (!filteredChannels.length) return;
+  let idx = filteredChannels.findIndex(c => c.ServiceID === _watchingSid);
+  if (idx === -1) idx = _selectedIdx >= 0 ? _selectedIdx : 0;
+  else idx = (idx + delta + filteredChannels.length) % filteredChannels.length;
+  watchChannel(filteredChannels[idx].ServiceID, null, idx);
+}
+
+function togglePlayPause() {
+  if (videoEl.paused) videoEl.play().catch(() => {});
+  else videoEl.pause();
+  updatePlayPauseIcon();
+}
+
+videoEl.addEventListener("play", updatePlayPauseIcon);
+videoEl.addEventListener("playing", updatePlayPauseIcon);
+videoEl.addEventListener("pause", updatePlayPauseIcon);
+videoEl.addEventListener("emptied", updatePlayPauseIcon);
+
+function toggleMute() {
+  videoEl.muted = !videoEl.muted;
+  setMuteIcon(videoEl.muted);
+  if (!videoEl.muted) document.getElementById("unmute-banner").classList.remove("visible");
+}
+
+function unmuteVideo() {
+  videoEl.muted = false;
+  setMuteIcon(false);
+  document.getElementById("unmute-banner").classList.remove("visible");
+}
+
+function setVolume(v) {
+  videoEl.volume = Number(v);
+  if (videoEl.volume > 0 && videoEl.muted) unmuteVideo();
+}
+
+function toggleFullscreen() {
+  const bezel = document.getElementById("tv-bezel");
+  if (!document.fullscreenElement) bezel.requestFullscreen?.();
+  else document.exitFullscreen?.();
+}
+
+videoEl.addEventListener("dblclick", () => {
+  if (!_watchingSid || !document.getElementById("tv-standby").classList.contains("hidden")) return;
+  if (document.fullscreenElement || !videoEl.paused) {
+    toggleFullscreen();
+  }
+});
+
+async function openInVlc() {
+  if (!_watchingResult) return;
+  try {
+    const resp = await fetch("/api/open-vlc", { method: "POST" });
+    const data = await resp.json();
+    if (data.launched) {
+      setPlayerMsg("Launched VLC — stream: " + data.streamUrl);
+      return;
+    }
+  } catch (_) {}
+  try {
+    await navigator.clipboard.writeText(_watchingResult.streamUrl);
+    setPlayerMsg("Copied " + _watchingResult.streamUrl + " — paste in VLC (Ctrl+N)");
+  } catch (_) {
+    setPlayerMsg("Open in VLC: " + _watchingResult.streamUrl);
+  }
+}
+
+async function stopStream() {
+  destroyWebPlayer();
+  hideOsdImmediate();
+  _watchingSid = null;
+  _watchingResult = null;
+  stopKeepalive();
+  try { await fetch("/api/stream/stop", { method: "POST" }); } catch (_) {}
+
+  document.getElementById("btn-playpause").disabled = true;
+  updatePlayPauseIcon();
+  document.getElementById("btn-vlc").disabled = true;
+  document.getElementById("btn-stop").disabled = true;
+  document.getElementById("tv-standby").classList.remove("hidden");
+  _lastStandbyMode = "stopped";
+  setStandbyIcon("tv");
+  document.getElementById("standby-title").textContent = t("standbyStoppedTitle");
+  document.getElementById("standby-sub").textContent = t("standbyStoppedSub");
+  document.getElementById("standby-devices").innerHTML = "";
+  applyFilter();
+  setPlayerMsg(t("stopped"));
+}
+
+// ── Keepalive ─────────────────────────────────────────────────────────────────
+function startKeepalive() {
+  stopKeepalive();
+  if (!_connectedHost) return;
+  _keepAliveTimer = setInterval(async () => {
+    try {
+      const resp = await fetch("/api/keepalive", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ host: _connectedHost, port: _connectedPort }),
+      });
+      if (!resp.ok) {
+        const data = await resp.json().catch(() => ({}));
+        if (isConnectionFailureError(data.error)) {
+          showConnectionErrorPopup(t("connLostTitle"), data.error || t("notConnectedMsg"));
+        }
+      }
+    } catch (_) {}
+  }, 3000);
+}
+function stopKeepalive() {
+  if (_keepAliveTimer) { clearInterval(_keepAliveTimer); _keepAliveTimer = null; }
+}
+
+// ── Connection Error Popup & Reset to Device Selection ────────────────────────
+function isConnectionFailureError(errMsg) {
+  const s = String(errMsg || "");
+  return /not connected|no data|session closed|socket not connected|timed out|econnrefused|econnreset|ehostunreach|enetunreach|maximum connections|closed the connection/i.test(s);
+}
+
+function showConnectionErrorPopup(title, message) {
+  const modal = document.getElementById("conn-error-modal");
+  if (modal.classList.contains("open")) return;
+
+  stopPolling();
+  stopKeepalive();
+  closeInfoModal();
+  if (document.fullscreenElement) {
+    try { document.exitFullscreen?.(); } catch (_) {}
+  }
+
+  document.getElementById("conn-error-title").textContent = title || t("connErrorTitle");
+  document.getElementById("conn-error-msg").textContent = message || t("notConnectedMsg");
+  modal.classList.add("open");
+  requestAnimationFrame(() => document.getElementById("btn-conn-error-ok").focus());
+}
+
+function confirmConnectionError() {
+  document.getElementById("conn-error-modal").classList.remove("open");
+  resetToDeviceSelection();
+}
+
+function resetToDeviceSelection(
+  standbyTitle = t("standbySelectTitle"),
+  standbySub = t("standbySelectSub"),
+  playerMsg = t("selectReceiverMsg")
+) {
+  if (sseSource) { sseSource.close(); sseSource = null; }
+  stopPolling();
+  stopKeepalive();
+  destroyWebPlayer();
+  hideOsdImmediate();
+  closeInfoModal();
+
+  if (_watchingSid || _watchingResult) {
+    fetch("/api/stream/stop", { method: "POST" }).catch(() => {});
+  }
+
+  _isConnecting = false;
+  _connectingHost = null;
+  _connectedHost = null;
+  _currentTpIndex = null;
+  _watchingSid = null;
+  _watchingResult = null;
+  _selectedIdx = -1;
+
+  allChannels = [];
+  filteredChannels = [];
+  bySat = {};
+  transponders = [];
+  satellites = [];
+  stbInfo = {};
+  activeSat = "__ALL__";
+
+  document.getElementById("conn-progress").classList.remove("visible");
+  document.getElementById("btn-scan").disabled = false;
+  document.getElementById("btn-scan").innerHTML = `${ICONS.scan}<span>${esc(t("scan"))}</span>`;
+  document.getElementById("btn-manual-ip").disabled = false;
+  document.getElementById("btn-manual-connect").disabled = false;
+
+  document.getElementById("btn-info").disabled = true;
+  document.getElementById("btn-prev").disabled = true;
+  document.getElementById("btn-next").disabled = true;
+  document.getElementById("btn-playpause").disabled = true;
+  updatePlayPauseIcon();
+  document.getElementById("btn-vlc").disabled = true;
+  document.getElementById("btn-stop").disabled = true;
+
+  renderNowPlaying(null);
+  document.getElementById("sat-select").innerHTML = `<option value="__ALL__">${esc(t("allSatellites"))}</option>`;
+  document.getElementById("filter-input").value = "";
+  document.getElementById("ch-count").textContent = t("chCount", { count: 0 });
+  document.getElementById("ch-list").innerHTML =
+    `<div style="padding:36px 16px;text-align:center;color:var(--muted);">${esc(t("guideConnectPrompt"))}</div>`;
+
+  document.getElementById("tv-standby").classList.remove("hidden");
+  setStandbyIcon("scan");
+  renderDiscoveredDevices();
+  document.getElementById("standby-title").textContent = standbyTitle;
+  document.getElementById("standby-sub").textContent = standbySub;
+  setPlayerMsg(playerMsg);
+}
+
+// ── Keyboard Remote Control ───────────────────────────────────────────────────
+document.addEventListener("keydown", e => {
+  if (document.getElementById("conn-error-modal").classList.contains("open")) {
+    if (e.key === "Enter" || e.key === "Escape") {
+      e.preventDefault();
+      confirmConnectionError();
+    }
+    return;
+  }
+  const tag = document.activeElement?.tagName;
+  if (tag === "INPUT" || tag === "SELECT") {
+    if (e.key === "Escape") document.activeElement.blur();
+    return;
+  }
+  if (e.key === "/") { e.preventDefault(); document.getElementById("filter-input").focus(); }
+  else if (e.key === "f" || e.key === "F") toggleFullscreen();
+  else if (e.key === "m" || e.key === "M") toggleMute();
+  else if (e.key === "ArrowDown" || e.key === "PageDown") { e.preventDefault(); stepChannel(1); }
+  else if (e.key === "ArrowUp" || e.key === "PageUp") { e.preventDefault(); stepChannel(-1); }
+});
+
+// ── Info / Export Modal ───────────────────────────────────────────────────────
+function openInfoModal() {
+  const rows = Object.entries(stbInfo).map(([k, v]) =>
+    `<div class="info-k">${esc(tStbKey(k))}</div><div class="info-v">${esc(v)}</div>`
+  ).join("");
+  document.getElementById("info-body").innerHTML = `
+    <div class="info-grid">${rows}</div>
+    <div style="font-size:12px;color:var(--muted);">
+      ${esc(t("infoStats", { satCount: satellites.length, tpCount: transponders.length, chCount: allChannels.length }))}<br>
+      ${esc(t("infoCaps", { player: capabilities.mpegts ? "mpegts.js" : t("unavailable"), ffmpeg: capabilities.ffmpeg ? t("enabled") : t("unavailable") }))}
+    </div>`;
+  document.getElementById("info-modal").classList.add("open");
+}
+function closeInfoModal() {
+  document.getElementById("info-modal").classList.remove("open");
+}
+
+function saveJSON() {
+  if (!allChannels.length) return;
+  const payload = { stb: stbInfo, satellites, transponders, by_satellite: bySat, all_channels: allChannels };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: "channels.json" });
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function setPlayerMsg(msg, isError = false) {
+  const el = document.getElementById("player-msg");
+  el.textContent = msg;
+  el.classList.toggle("error", isError);
+}
+function esc(str) {
+  return String(str ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+</script>
+</body>
+</html>

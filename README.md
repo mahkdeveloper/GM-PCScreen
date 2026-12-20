@@ -1,0 +1,82 @@
+# GM-PCScreen
+
+<p align="left">
+  <img src="build/icon.png" alt="GM-PCScreen Logo" width="96" height="96">
+</p>
+
+**GM-PCScreen** is a cross-platform desktop and web client for discovering GM-Screen satellite/TV receivers on your local network and streaming live RTSP/MPEG-TS channels directly on your computer.
+
+> **Note:** This project is a reverse-engineered version of the official **GM-Screen** Android app ([mktvsmart.screen](https://play.google.com/store/apps/details?id=mktvsmart.screen&hl=en)). It was built entirely with the assistance of AI.
+
+![GM-PCScreen Screenshot](screenshot.png)
+
+---
+
+## Features
+
+- **Automatic LAN Receiver Discovery:** Detects receivers via UDP broadcast (`25860`) and subnet RTSP/control-port probing, plus manual `IP:Port` connection.
+- **Safe Channel Loading:** Locks device switching while loading the channel guide and includes instant cancellation on both client and server.
+- **Same-Transponder Independent Viewing:** Watch channels on the same transponder (`Same TP`) without changing the channel on the physical TV, or use the TV button on any row to tune the physical TV as well.
+- **Built-in Live Player + Compatibility Modes:** Plays MPEG-TS streams directly in-app via `mpegts.js` with automatic fallback to `ffmpeg-static` (`AAC Audio` or `H.264 + AAC` transcoding) when a broadcast uses unsupported codecs.
+- **Theater & Fullscreen Controls:** Double-click video for fullscreen, auto-hiding OSD & cursor when the mouse is idle, keyboard shortcuts (`/` search, `↑`/`↓` channel step, `M` mute, `F` fullscreen), and JSON channel list export.
+- **File-Based Multi-Language Support (LTR & RTL):** Ships with **Luri (Minjai — Papeik script)**, **Persian**, **Sorani Kurdish**, **English** (default), **French**, and **Arabic**, loaded dynamically from `locales/*.json`.
+
+---
+
+## Running Locally
+
+### Prerequisites
+- [Node.js](https://nodejs.org/) (v20+)
+
+### Install & Run
+
+```bash
+npm install
+```
+
+- **Desktop App (Electron):**
+  ```bash
+  npm run electron
+  ```
+- **Web Server Mode (Browser at `http://127.0.0.1:3000`):**
+  ```bash
+  npm start
+  ```
+
+---
+
+## Building Standalone Installers
+
+Build standalone packages for your current operating system into `dist/`:
+
+```bash
+npm run dist        # Build for current OS
+npm run dist:win    # Windows (.exe installer & portable)
+npm run dist:mac    # macOS (.dmg & .zip)
+npm run dist:linux  # Linux (.AppImage & .deb)
+```
+
+---
+
+## Adding a New Language
+
+Language files live in the `locales/` directory (and in `resources/locales/` inside packaged Electron builds).  
+To add a new language:
+
+1. Copy `locales/en.json` to `locales/<code>.json`.
+2. Update `meta` (`code`, `name`, `nativeName`, and `"dir": "ltr"` or `"rtl"`).
+3. Translate the entries under `strings` and `stbKeys`.
+4. Reload or open the language dropdown—new `.json` files are discovered automatically.
+
+---
+
+## Automated GitHub Releases
+
+This repository includes [`.github/workflows/release.yml`](.github/workflows/release.yml) to build Windows, macOS, and Linux installers automatically on GitHub Actions:
+
+```bash
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions will compile all three platforms and attach the build outputs to a draft release on your GitHub **Releases** page for review and publishing.
