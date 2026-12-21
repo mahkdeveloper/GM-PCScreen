@@ -122,6 +122,17 @@
     "msgFallbackAac": "پەخشی ڕاستەوخۆ نەگونجا ({reason}) — گۆڕین بۆ دەنگی AAC…",
     "msgFallbackTranscode": "گۆڕین بۆ شێوازی گونجاوی H.264+AAC…",
     "msgPlaybackError": "هەڵەی پەخش ({reason}) — شێوازی پەخش بگۆڕە",
+    "receiversFound": "{count} ڕیسیڤەر",
+    "discoveredReceiversTitle": "ڕیسیڤەرە دۆزراوەکان ({count})",
+    "connectedBadge": "پەیوەستبووە",
+    "disconnect": "پچڕاندن",
+    "disconnectedMsg": "پەیوەندی بە ڕیسیڤەر پچڕا",
+    "deviceOffBadge": "کوژاوە",
+    "receiverOffTitle": "ڕیسیڤەر کوژاوەتەوە",
+    "receiverOffSub": "ڕیسیڤەر لە تۆڕدا بەردەستە، بەڵام دیارە کوژاوەتەوە (لە دۆخی چاوەڕوانیدایە) و ناتوانێت ڤیدیۆ پەخش بکات. ڕیسیڤەرەکە داگیرسێنە و دووبارە هەوڵ بدەوە.",
+    "receiverOffShort": "ڕیسیڤەر کوژاوەتەوە (چاوەڕوانی) — هیچ پەخشێک نەگەیشت",
+    "checkReceiverBtn": "پشکنینەوە",
+    "okBtn": "باشە",
     "unknown": "نەزانراو"
   },
   "stbKeys": {

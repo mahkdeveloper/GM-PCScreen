@@ -177,13 +177,170 @@ select option {
 .device-bar {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   flex: 1;
   min-width: 0;
-  overflow-x: auto;
-  padding: 2px 0;
 }
-.device-bar::-webkit-scrollbar { height: 0; }
+
+.device-picker-wrap {
+  position: relative;
+  min-width: 0;
+  max-width: 290px;
+}
+
+#device-picker-btn {
+  max-width: 100%;
+  overflow: hidden;
+}
+.dev-pill-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dev-pill-caret {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+  flex-shrink: 0;
+  transition: transform 0.16s ease;
+}
+.device-picker-wrap.open .dev-pill-caret {
+  transform: rotate(180deg);
+  color: var(--cyanBright);
+}
+
+#device-popover {
+  display: none;
+  position: absolute;
+  top: calc(100% + 8px);
+  inset-inline-start: 0;
+  width: 330px;
+  max-width: calc(100vw - 24px);
+  background: rgba(10, 20, 33, 0.97);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--border2);
+  border-radius: 14px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75), 0 0 24px rgba(6, 182, 212, 0.16);
+  z-index: 45;
+  overflow: hidden;
+  flex-direction: column;
+}
+#device-popover.open { display: flex; }
+
+.dev-popover-head {
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(15, 28, 46, 0.55);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cyanLight);
+}
+.dev-popover-list {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.dev-popover-list::-webkit-scrollbar { width: 6px; }
+.dev-popover-list::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.25);
+  border-radius: 4px;
+}
+
+.dev-menu-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dev-menu-item {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--panel2);
+  border: 1px solid transparent;
+  text-align: start;
+  transition: all 0.14s;
+}
+.dev-menu-item:hover:not(:disabled) {
+  background: var(--cardHov);
+  border-color: var(--border2);
+}
+.dev-menu-item:disabled {
+  cursor: default;
+}
+.dev-menu-item.connected {
+  background: linear-gradient(90deg, rgba(6, 182, 212, 0.20), rgba(16, 185, 129, 0.12));
+  border-color: rgba(34, 211, 238, 0.52);
+}
+.dev-menu-item.loading {
+  background: var(--accentBg);
+  border-color: var(--cyanBright);
+}
+.dev-menu-main {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.dev-menu-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.dev-menu-model {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.dev-menu-host {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.dev-menu-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(6, 182, 212, 0.2);
+  color: var(--cyanLight);
+  border: 1px solid rgba(34, 211, 238, 0.4);
+  flex-shrink: 0;
+}
+.dev-menu-badge.off {
+  background: var(--redBg);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.45);
+}
+.dev-disconnect-btn {
+  padding: 7px 9px;
+  border-radius: 9px;
+  background: var(--redBg);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #fca5a5;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: all 0.14s;
+}
+.dev-disconnect-btn:hover {
+  background: var(--red);
+  border-color: var(--red);
+  color: #fff;
+}
 
 .dev-pill {
   display: inline-flex;
@@ -220,6 +377,11 @@ select option {
   color: #fff;
   box-shadow: 0 0 14px rgba(6, 182, 212, 0.2);
 }
+.dev-pill.off {
+  border-color: rgba(239, 68, 68, 0.52);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.18), rgba(245, 158, 11, 0.10));
+  color: #fecaca;
+}
 .dev-dot {
   width: 7px; height: 7px; border-radius: 50%;
   background: var(--dim);
@@ -233,6 +395,16 @@ select option {
 .dev-pill.connected .dev-dot {
   background: var(--cyanBright);
   box-shadow: 0 0 8px var(--cyanBright);
+}
+.dev-pill.off .dev-dot,
+.dev-dot.off {
+  background: var(--red);
+  box-shadow: 0 0 8px var(--red);
+}
+.standby-status-chip.off {
+  border-color: var(--red);
+  color: #fca5a5;
+  background: #1a0b10;
 }
 @keyframes pulseDot {
   0%, 100% { transform: scale(1); opacity: 1; }
@@ -645,6 +817,15 @@ select option {
   gap: 10px;
   justify-content: center;
   margin-top: 4px;
+  max-height: 220px;
+  max-width: 680px;
+  overflow-y: auto;
+  padding: 4px;
+}
+.standby-devices::-webkit-scrollbar { width: 6px; }
+.standby-devices::-webkit-scrollbar-thumb {
+  background: rgba(34, 211, 238, 0.24);
+  border-radius: 4px;
 }
 .standby-dev-card {
   display: flex;
@@ -1129,7 +1310,18 @@ select option {
     </div>
 
     <div class="device-bar" id="device-bar">
-      <span style="color:var(--muted);font-size:12px;" data-i18n="scanningLan">Scanning LAN…</span>
+      <div class="device-picker-wrap" id="device-picker-wrap">
+        <button class="dev-pill" id="device-picker-btn" onclick="toggleDevicePopover()" disabled>
+          <span class="dev-dot"></span>
+          <span class="dev-pill-name" id="device-picker-label" data-i18n="scanningLan">Scanning LAN…</span>
+          <span class="ltr-num" id="device-picker-host" style="font-family:var(--mono);font-size:11px;color:var(--muted);display:none;"></span>
+          <svg class="dev-pill-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+        <div id="device-popover">
+          <div class="dev-popover-head" id="device-popover-head"></div>
+          <div class="dev-popover-list" id="device-popover-list"></div>
+        </div>
+      </div>
     </div>
 
     <button class="btn-pill" id="btn-scan" onclick="scanNetwork()">
@@ -1359,6 +1551,7 @@ const ICONS = {
   playBtn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>`,
   pauseBtn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`,
   tvSmall: `<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>`,
+  powerOff: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>`,
 };
 
 function setMuteIcon(muted) {
@@ -1372,8 +1565,10 @@ function updatePlayPauseIcon() {
   btn.title = label;
   btn.setAttribute("aria-label", label);
 }
-function setStandbyIcon(kind) {
-  document.getElementById("standby-icon").innerHTML = ICONS[kind] || ICONS.scan;
+function setStandbyIcon(kind, isOff = false) {
+  const el = document.getElementById("standby-icon");
+  el.innerHTML = ICONS[kind] || ICONS.scan;
+  el.classList.toggle("off", Boolean(isOff));
 }
 
 // ── State ─────────────────────────────────────────────────────────────────────
@@ -1390,6 +1585,8 @@ let filters          = { sametp: false, tv: false, hd: false, fta: false, radio:
 
 let _connectedHost   = null;
 let _connectedPort   = 20000;
+let _devicePowerState = "unknown";
+let _modalActionMode = "reset"; // reset | dismiss
 let _isConnecting    = false;
 let _connectingHost  = null;
 let _currentTpIndex  = null;
@@ -1571,12 +1768,16 @@ function applyTranslations() {
       document.getElementById("standby-sub").textContent = t("standbySearchingSub");
     }
   } else if (!_watchingSid && _connectedHost) {
-    const playing = allChannels.find(c => c.Playing === 1);
-    document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
-    document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
-    document.getElementById("standby-devices").innerHTML = playing
-      ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
-      : "";
+    if (_devicePowerState === "off") {
+      renderStandbyOff();
+    } else {
+      const playing = allChannels.find(c => c.Playing === 1);
+      document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
+      document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
+      document.getElementById("standby-devices").innerHTML = playing
+        ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
+        : "";
+    }
   }
 
   if (document.getElementById("info-modal").classList.contains("open")) {
@@ -1613,6 +1814,7 @@ async function scanNetwork(quick = false) {
     _isScanning = true;
     btn.disabled = true;
     btn.innerHTML = `${ICONS.scan}<span>${esc(t("scanning"))}</span>`;
+    renderDiscoveredDevices();
   }
   try {
     const resp = await fetch(`/api/discover${quick ? "?quick=1" : ""}`);
@@ -1622,7 +1824,10 @@ async function scanNetwork(quick = false) {
   } catch (e) {
     setPlayerMsg(t("msgScanError", { err: e.message }), true);
   } finally {
-    if (!quick) _isScanning = false;
+    if (!quick) {
+      _isScanning = false;
+      renderDiscoveredDevices();
+    }
     if (!quick && !_isConnecting) {
       btn.disabled = false;
       btn.innerHTML = `${ICONS.scan}<span>${esc(t("scan"))}</span>`;
@@ -1649,15 +1854,106 @@ function setConnectingUi(active, host = null) {
   cancelBtn.disabled = false;
   cancelBtn.innerHTML = `✕ <span>${esc(t("cancel"))}</span>`;
   progWrap.classList.toggle("visible", active);
+  if (active) toggleDevicePopover(false);
   renderDiscoveredDevices();
 }
 
+function toggleDevicePopover(force) {
+  if (_isConnecting && force !== false) return;
+  const wrap = document.getElementById("device-picker-wrap");
+  const pop = document.getElementById("device-popover");
+  const open = typeof force === "boolean" ? force : !pop.classList.contains("open");
+  if (open && !discoveredList.length) return;
+  pop.classList.toggle("open", open);
+  wrap.classList.toggle("open", open);
+}
+
+document.addEventListener("click", (e) => {
+  const wrap = document.getElementById("device-picker-wrap");
+  if (wrap && !wrap.contains(e.target)) {
+    toggleDevicePopover(false);
+  }
+});
+
 function renderDiscoveredDevices() {
-  const bar = document.getElementById("device-bar");
+  const btn = document.getElementById("device-picker-btn");
+  const labelEl = document.getElementById("device-picker-label");
+  const hostEl = document.getElementById("device-picker-host");
+  const popHead = document.getElementById("device-popover-head");
+  const popList = document.getElementById("device-popover-list");
   const standbyList = document.getElementById("standby-devices");
 
+  btn.classList.remove("connected", "loading", "off");
+
+  if (_isConnecting) {
+    btn.classList.add("loading");
+    btn.disabled = true;
+    const match = discoveredList.find(d => d.host === _connectingHost);
+    labelEl.textContent = match ? (match.model || t("connectingPill")) : t("connectingPill");
+    hostEl.textContent = _connectingHost || "";
+    hostEl.style.display = _connectingHost ? "" : "none";
+  } else if (_connectedHost) {
+    const isOff = _devicePowerState === "off";
+    btn.classList.add(isOff ? "off" : "connected");
+    btn.disabled = discoveredList.length === 0;
+    const current = discoveredList.find(d => d.host === _connectedHost);
+    const name = current?.model || stbInfo.ProductName || t("receiverDefault");
+    labelEl.textContent = isOff ? `${name} (${t("deviceOffBadge")})` : name;
+    hostEl.textContent = _connectedHost;
+    hostEl.style.display = "";
+  } else if (!discoveredList.length) {
+    btn.disabled = true;
+    labelEl.textContent = _isScanning ? t("scanningLan") : t("noReceiverYet");
+    hostEl.textContent = "";
+    hostEl.style.display = "none";
+    toggleDevicePopover(false);
+  } else if (discoveredList.length === 1) {
+    btn.disabled = false;
+    labelEl.textContent = discoveredList[0].model || t("receiverDefault");
+    hostEl.textContent = discoveredList[0].host;
+    hostEl.style.display = "";
+  } else {
+    btn.disabled = false;
+    labelEl.textContent = t("receiversFound", { count: discoveredList.length });
+    hostEl.textContent = "";
+    hostEl.style.display = "none";
+  }
+
+  popHead.textContent = t("discoveredReceiversTitle", { count: discoveredList.length });
+  popList.innerHTML = discoveredList.map(d => {
+    const port = d.port || 20000;
+    const isConnected = !_isConnecting && d.host === _connectedHost;
+    const isLoading = _isConnecting && d.host === _connectingHost;
+    const isOff = d.powerState === "off" || (isConnected && _devicePowerState === "off");
+    const badgeHtml = isConnected
+      ? (isOff
+          ? `<span class="dev-menu-badge off">${esc(t("deviceOffBadge"))}</span>`
+          : `<span class="dev-menu-badge">${esc(t("connectedBadge"))}</span>`)
+      : (isLoading
+          ? `<span class="dev-menu-badge">${esc(t("connecting"))}</span>`
+          : (isOff ? `<span class="dev-menu-badge off">${esc(t("deviceOffBadge"))}</span>` : ""));
+    const dotStyle = isOff
+      ? "background:var(--red);box-shadow:0 0 8px var(--red);"
+      : (isConnected ? "background:var(--cyanBright);box-shadow:0 0 8px var(--cyanBright);" : "");
+
+    return `<div class="dev-menu-row">
+      <button class="dev-menu-item${isConnected ? " connected" : ""}${isLoading ? " loading" : ""}${isOff ? " off" : ""}"
+              ${(_isConnecting || isConnected) ? "disabled" : ""}
+              onclick="toggleDevicePopover(false); connectTo('${esc(d.host)}', ${port})">
+        <div class="dev-menu-main">
+          <span class="dev-dot${isOff ? " off" : ""}" style="${dotStyle}"></span>
+          <div class="dev-menu-meta">
+            <span class="dev-menu-model">${esc(d.model || t("receiverDefault"))}</span>
+            <span class="dev-menu-host ltr-num">${esc(d.host)}:${port}</span>
+          </div>
+        </div>
+        ${badgeHtml}
+      </button>
+      ${isConnected ? `<button class="dev-disconnect-btn" onclick="disconnectDevice()">${esc(t("disconnect"))}</button>` : ""}
+    </div>`;
+  }).join("");
+
   if (!discoveredList.length && !_isConnecting) {
-    bar.innerHTML = `<span style="color:var(--muted);font-size:12px;">${esc(t("noReceiverYet"))}</span>`;
     if (!_connectedHost) {
       _lastStandbyMode = "noDevice";
       document.getElementById("standby-title").textContent = t("standbyNoDeviceTitle");
@@ -1666,26 +1962,6 @@ function renderDiscoveredDevices() {
         <button class="btn-pill" onclick="toggleManualBox(true)">${esc(t("enterIpBtn"))}</button>`;
     }
     return;
-  }
-
-  if (!discoveredList.length && _isConnecting) {
-    bar.innerHTML = `<button class="dev-pill loading" disabled>
-      <span class="dev-dot"></span>
-      <span>${esc(t("connectingPill"))}</span>
-      <span class="ltr-num" style="font-family:var(--mono);font-size:11px;color:var(--muted)">${esc(_connectingHost)}</span>
-    </button>`;
-  } else {
-    bar.innerHTML = discoveredList.map(d => {
-      const active = !_isConnecting && d.host === _connectedHost;
-      const loading = _isConnecting && d.host === _connectingHost;
-      return `<button class="dev-pill${active ? " connected" : ""}${loading ? " loading" : ""}"
-                      ${_isConnecting ? "disabled" : ""}
-                      onclick="connectTo('${esc(d.host)}', ${d.port || 20000})">
-        <span class="dev-dot"></span>
-        <span>${esc(d.model || t("receiverDefault"))}</span>
-        <span class="ltr-num" style="font-family:var(--mono);font-size:11px;color:var(--muted)">${esc(d.host)}</span>
-      </button>`;
-    }).join("");
   }
 
   if (_isConnecting && !_watchingSid) {
@@ -1716,6 +1992,7 @@ function renderDiscoveredDevices() {
 
 function toggleManualBox(force) {
   if (_isConnecting && force !== false) return;
+  if (force !== false) toggleDevicePopover(false);
   const box = document.getElementById("manual-box");
   const open = typeof force === "boolean" ? force : !box.classList.contains("open");
   box.classList.toggle("open", open);
@@ -1731,12 +2008,28 @@ function connectManual() {
   connectTo(host, port);
 }
 
+async function disconnectDevice() {
+  toggleDevicePopover(false);
+  try { await fetch("/api/disconnect", { method: "POST" }); } catch (_) {}
+  resetToDeviceSelection(t("standbySelectTitle"), t("standbySelectSub"), t("disconnectedMsg"));
+}
+
 // ── Connect & Load Channels ───────────────────────────────────────────────────
 async function connectTo(host, port = 20000) {
   if (_isConnecting) return;
+  if (_connectedHost && host === _connectedHost && Number(port) === Number(_connectedPort)) {
+    toggleDevicePopover(false);
+    return;
+  }
   if (sseSource) sseSource.close();
   stopPolling();
   stopKeepalive();
+  if (_watchingSid || _watchingResult) {
+    destroyWebPlayer();
+    hideOsdImmediate();
+    _watchingSid = null;
+    _watchingResult = null;
+  }
   _connectedHost = null;
 
   const prog = document.getElementById("prog");
@@ -1840,14 +2133,18 @@ async function loadData(host, port) {
 
   _connectedHost = host;
   _connectedPort = port;
+  _devicePowerState = data.powerState || "on";
   allChannels = data.channels ?? [];
   bySat = data.bySat ?? {};
   transponders = data.transponders ?? [];
   satellites = data.satellites ?? [];
   stbInfo = data.stb ?? {};
 
-  if (!discoveredList.some(d => d.host === host)) {
-    discoveredList.unshift({ host, port, model: stbInfo.ProductName || t("receiverDefault"), lastSeen: Date.now() });
+  const existingDev = discoveredList.find(d => d.host === host);
+  if (existingDev) {
+    existingDev.powerState = _devicePowerState;
+  } else {
+    discoveredList.unshift({ host, port, model: stbInfo.ProductName || t("receiverDefault"), powerState: _devicePowerState, lastSeen: Date.now() });
   }
   renderDiscoveredDevices();
 
@@ -1866,24 +2163,71 @@ async function loadData(host, port) {
   }
 
   if (!_watchingSid) {
+    if (_devicePowerState === "off") {
+      renderStandbyOff();
+      setPlayerMsg(t("receiverOffShort"), true);
+      showReceiverOffPopup();
+    } else {
+      _lastStandbyMode = "ready";
+      setStandbyIcon("tv");
+      document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
+      document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
+      document.getElementById("standby-devices").innerHTML = playing
+        ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
+        : "";
+      setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || host, count: allChannels.length }));
+    }
+  } else {
+    setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || host, count: allChannels.length }));
+  }
+
+  startPolling(host, port);
+}
+
+function renderStandbyOff() {
+  _lastStandbyMode = "off";
+  document.getElementById("tv-standby").classList.remove("hidden");
+  setStandbyIcon("powerOff", true);
+  document.getElementById("standby-title").textContent = t("receiverOffTitle");
+  document.getElementById("standby-sub").textContent = t("receiverOffSub");
+  document.getElementById("standby-devices").innerHTML = `
+    <button class="btn-pill primary" id="btn-check-power" onclick="checkReceiverPower()">${esc(t("checkReceiverBtn"))}</button>`;
+}
+
+function setDevicePowerUi(state) {
+  _devicePowerState = state;
+  const dev = discoveredList.find(d => d.host === _connectedHost);
+  if (dev) dev.powerState = state;
+  renderDiscoveredDevices();
+}
+
+async function checkReceiverPower() {
+  if (!_connectedHost) return;
+  const btn = document.getElementById("btn-check-power");
+  if (btn) btn.disabled = true;
+  await refreshNowPlaying(true);
+  if (_devicePowerState === "off") {
+    if (btn) btn.disabled = false;
+    setPlayerMsg(t("receiverOffShort"), true);
+  } else if (!_watchingSid) {
+    const playing = allChannels.find(c => c.Playing === 1);
     _lastStandbyMode = "ready";
-    setStandbyIcon("tv");
+    setStandbyIcon("tv", false);
     document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
     document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
     document.getElementById("standby-devices").innerHTML = playing
       ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
       : "";
+    setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || _connectedHost, count: allChannels.length }));
   }
-
-  setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || host, count: allChannels.length }));
-  startPolling(host, port);
 }
 
 // ── TV Now-Playing Poll ───────────────────────────────────────────────────────
-async function refreshNowPlaying() {
+async function refreshNowPlaying(checkPower = false) {
   if (!_connectedHost) return;
   try {
     const params = new URLSearchParams({ host: _connectedHost, port: _connectedPort });
+    if (checkPower) params.set("checkPower", "1");
     const resp = await fetch(`/api/now-playing?${params}`);
     if (!resp.ok) {
       if (resp.status === 404) {
@@ -1896,6 +2240,25 @@ async function refreshNowPlaying() {
     if (data.error && /not connected to any receiver/i.test(data.error)) {
       showConnectionErrorPopup(t("connLostTitle"), data.error);
       return;
+    }
+    if (data.powerState && data.powerState !== "unknown" && data.powerState !== _devicePowerState) {
+      setDevicePowerUi(data.powerState);
+      if (data.powerState === "off" && !_watchingSid) {
+        renderStandbyOff();
+        setPlayerMsg(t("receiverOffShort"), true);
+      }
+    }
+    if (_watchingSid) {
+      try {
+        const stRes = await fetch("/api/stream/status");
+        if (stRes.ok) {
+          const st = await stRes.json();
+          if (st.receiverOff && ((st.rtpPackets === 0 && st.elapsedMs >= 4200) || (st.lastRtpAgoMs !== null && st.lastRtpAgoMs >= 5000))) {
+            await handleReceiverTurnedOff(t("receiverOffShort"));
+            return;
+          }
+        }
+      } catch (_) { }
     }
     const { playing } = data;
     if (!playing) return;
@@ -2066,6 +2429,10 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
     });
     const result = await resp.json();
     if (!resp.ok) {
+      if (result.receiverOff || resp.status === 503) {
+        await handleReceiverTurnedOff(t("receiverOffShort"));
+        return;
+      }
       const msg = t("msgPlayFailed", { err: result.error || t("connErrorTitle") });
       setPlayerMsg(msg, true);
       if (isConnectionFailureError(result.error)) {
@@ -2190,6 +2557,7 @@ function attachWebPlayer(streamUrl, ch, mode) {
       tryAutoFallback(ch, "Unsupported video codec");
       return;
     }
+    setDevicePowerUi("on");
     setPlayerMsg(t("msgPlaying", { name: ch.ServiceName, info: parts.join(" / ") || mode }));
   });
 
@@ -2203,20 +2571,44 @@ function attachWebPlayer(streamUrl, ch, mode) {
     }
   });
 
-  // Watchdog: if video still hasn't produced frames in 5s, auto-advance fallback mode
-  if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
-    _playWatchdog = setTimeout(() => {
+  // Watchdog: check stream health at 4.8s; if 0 RTP packets arrived while control works, receiver is off
+  _playWatchdog = setTimeout(async () => {
+    if (tsPlayer !== player) return;
+    try {
+      const stRes = await fetch("/api/stream/status");
       if (tsPlayer !== player) return;
+      if (stRes.ok) {
+        const st = await stRes.json();
+        if (st.rtpPackets === 0 && (st.receiverOff || st.elapsedMs >= 4200)) {
+          await handleReceiverTurnedOff(t("receiverOffShort"));
+          return;
+        }
+      }
+    } catch (_) { }
+
+    if (tsPlayer !== player) return;
+    if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
       if (videoEl.readyState < 2 || videoEl.videoWidth === 0) {
         tryAutoFallback(ch, "No decoded video frames");
       }
-    }, 5000);
-  }
+    }
+  }, 4800);
 
   setPlayerMsg(t("msgBuffering", { name: ch.ServiceName, mode }));
 }
 
-function tryAutoFallback(ch, reason) {
+async function tryAutoFallback(ch, reason) {
+  try {
+    const stRes = await fetch("/api/stream/status");
+    if (stRes.ok) {
+      const st = await stRes.json();
+      if (st.receiverOff && st.rtpPackets === 0) {
+        await handleReceiverTurnedOff(t("receiverOffShort"));
+        return;
+      }
+    }
+  } catch (_) { }
+
   const sel = document.getElementById("stream-mode").value;
   if (sel === "auto" && capabilities.ffmpeg && _watchingResult) {
     if (_fallbackStage === 0) {
@@ -2427,12 +2819,15 @@ function isConnectionFailureError(errMsg) {
   return /not connected|no data|session closed|socket not connected|timed out|econnrefused|econnreset|ehostunreach|enetunreach|maximum connections|closed the connection/i.test(s);
 }
 
-function showConnectionErrorPopup(title, message) {
+function showConnectionErrorPopup(title, message, mode = "reset") {
   const modal = document.getElementById("conn-error-modal");
   if (modal.classList.contains("open")) return;
 
-  stopPolling();
-  stopKeepalive();
+  _modalActionMode = mode;
+  if (mode === "reset") {
+    stopPolling();
+    stopKeepalive();
+  }
   closeInfoModal();
   if (document.fullscreenElement) {
     try { document.exitFullscreen?.(); } catch (_) {}
@@ -2440,12 +2835,41 @@ function showConnectionErrorPopup(title, message) {
 
   document.getElementById("conn-error-title").textContent = title || t("connErrorTitle");
   document.getElementById("conn-error-msg").textContent = message || t("notConnectedMsg");
+  document.getElementById("btn-conn-error-ok").textContent = mode === "dismiss" ? t("okBtn") : t("okBackToDevices");
   modal.classList.add("open");
   requestAnimationFrame(() => document.getElementById("btn-conn-error-ok").focus());
 }
 
+function showReceiverOffPopup() {
+  showConnectionErrorPopup(t("receiverOffTitle"), t("receiverOffSub"), "dismiss");
+}
+
+async function handleReceiverTurnedOff(shortMsg) {
+  destroyWebPlayer();
+  hideOsdImmediate();
+  _watchingSid = null;
+  _watchingResult = null;
+  stopKeepalive();
+  try { await fetch("/api/stream/stop", { method: "POST" }); } catch (_) {}
+
+  document.getElementById("btn-playpause").disabled = true;
+  updatePlayPauseIcon();
+  document.getElementById("btn-vlc").disabled = true;
+  document.getElementById("btn-stop").disabled = true;
+
+  setDevicePowerUi("off");
+  renderStandbyOff();
+  applyFilter();
+  setPlayerMsg(shortMsg || t("receiverOffShort"), true);
+  showReceiverOffPopup();
+}
+
 function confirmConnectionError() {
   document.getElementById("conn-error-modal").classList.remove("open");
+  if (_modalActionMode === "dismiss") {
+    _modalActionMode = "reset";
+    return;
+  }
   resetToDeviceSelection();
 }
 
@@ -2468,6 +2892,7 @@ function resetToDeviceSelection(
   _isConnecting = false;
   _connectingHost = null;
   _connectedHost = null;
+  _devicePowerState = "unknown";
   _currentTpIndex = null;
   _watchingSid = null;
   _watchingResult = null;
@@ -2522,6 +2947,11 @@ document.addEventListener("keydown", e => {
   const tag = document.activeElement?.tagName;
   if (tag === "INPUT" || tag === "SELECT") {
     if (e.key === "Escape") document.activeElement.blur();
+    return;
+  }
+  if (e.key === "Escape") {
+    toggleDevicePopover(false);
+    toggleManualBox(false);
     return;
   }
   if (e.key === "/") { e.preventDefault(); document.getElementById("filter-input").focus(); }

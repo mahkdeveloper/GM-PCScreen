@@ -122,6 +122,17 @@
     "msgFallbackAac": "پٱخش یٱک‌راست پۏشتیڤانی نٱبی ({reason}) — آلشت ڤا دٱنگ AAC…",
     "msgFallbackTranscode": "دِ هال آلشت ڤا شؽڤٱ سازگار H.264+AAC…",
     "msgPlaybackError": "خٱتا دِ پٱخش ({reason}) — شؽڤٱ جٱریانٱ آلشت کٱ",
+    "receiversFound": "{count} رسیڤٱر",
+    "discoveredReceiversTitle": "رسیڤٱریاٛل پؽا بیٱ ({count})",
+    "connectedBadge": "ڤٱسلٱ",
+    "disconnect": "ڤٱسل بۏرس",
+    "disconnectedMsg": "ڤٱسل رسیڤٱر بۏرس",
+    "deviceOffBadge": "خاموش",
+    "receiverOffTitle": "رسیڤٱر خاموشٱ",
+    "receiverOffSub": "رسیڤٱر دِ شٱبٱکٱ دِ دٱسرٱسٱ، ڤٱلی دیارٱ کٱ خاموشٱ (دِ دۏخ آمادٱباش) و نٱتۊنٱ پٱخش بئٱ. رسیڤٱرٱ رووشٱن کٱ و دۏوارٱ ائمتٱهان کٱ.",
+    "receiverOffShort": "رسیڤٱر خاموشٱ (آمادٱباش) — هؽچ پٱخشی نٱرس",
+    "checkReceiverBtn": "چٱک دۏوارٱ",
+    "okBtn": "باشٱ",
     "unknown": "ناشناس"
   },
   "stbKeys": {

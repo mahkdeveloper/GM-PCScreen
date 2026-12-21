@@ -639,7 +639,23 @@ function createCancelError() {
 }
 
 async function openPersistentSession(host, port, fetchCtx = null) {
+  if (fetchCtx?.cancelled) throw createCancelError();
+  if (
+    persistentSess &&
+    persistentSess.socket &&
+    !persistentSess.socket.destroyed &&
+    persistentHost === host &&
+    Number(persistentPort) === Number(port)
+  ) {
+    if (fetchCtx) fetchCtx.sess = persistentSess;
+    return persistentSess;
+  }
+  const hadPrevious = Boolean(persistentSess || activeStream);
+  if (activeStream) {
+    try { await stopStream(persistentSess); } catch (_) { }
+  }
   closePersistentSession();
+  if (hadPrevious) await new Promise(r => setTimeout(r, 150));
   if (fetchCtx?.cancelled) throw createCancelError();
   persistentHost = host;
   persistentPort = port;
@@ -760,6 +776,28 @@ async function getSession() {
   }
   console.log("  ↺ Reconnecting persistent session…");
   return openPersistentSession(persistentHost, persistentPort);
+}
+
+function isStbStandby(stb) {
+  if (!stb || typeof stb !== "object") return false;
+  for (const [rawKey, rawVal] of Object.entries(stb)) {
+    const k = rawKey.toLowerCase().replace(/[\s_-]+/g, "");
+    const v = String(rawVal ?? "").trim().toLowerCase();
+    if (/standby/.test(k)) {
+      if (v === "1" || v === "true" || v === "on" || v === "yes" || v === "standby") return true;
+    }
+    if (k === "powerstate" || k === "powerstatus" || k === "poweron" || k === "power") {
+      if (v === "0" || v === "false" || v === "off" || v === "standby") return true;
+    }
+  }
+  return false;
+}
+
+function setDevicePowerState(host, powerState) {
+  if (!host) return;
+  const dev = discoveredDevices.get(host);
+  if (dev) dev.powerState = powerState;
+  if (cache && persistentHost === host) cache.powerState = powerState;
 }
 
 // ─────────────────────────── RTSP client + RTP proxy ─────────────────────────
@@ -1085,6 +1123,14 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     try { udpSock.close(); } catch (_) { }
     try { rtcpSock.close(); } catch (_) { }
     try { rtspSess?.socket?.destroy(); } catch (_) { }
+    // If RTSP failed while the TCP control session is still alive, the STB is likely in standby/off
+    if (/RTSP /i.test(e.message) && sess?.socket && !sess.socket.destroyed) {
+      try {
+        await sess.queryQueued(26, buildKeepAlive(), 2000);
+        setDevicePowerState(host, "off");
+        e.receiverOff = true;
+      } catch (_) { }
+    }
     throw e;
   } finally {
     _sessionBusy = false;
@@ -1092,11 +1138,27 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
 
   const clients = new Set();
   const ffmpegProcs = new Set();
-  let rtpPacketCount = 0;
+  const streamState = {
+    rtspSess,
+    udpSock,
+    rtcpSock,
+    setupUrl: rtspUrl,
+    clients,
+    ffmpegProcs,
+    channel: ch,
+    host,
+    startedAt: Date.now(),
+    rtpPacketCount: 0,
+    lastRtpAt: 0,
+  };
+
   udpSock.on("message", (msg) => {
     const ts = extractRtpPayload(msg);
     if (!ts) return;
-    if (++rtpPacketCount === 1) {
+    streamState.rtpPacketCount++;
+    streamState.lastRtpAt = Date.now();
+    if (streamState.rtpPacketCount === 1) {
+      setDevicePowerState(host, "on");
       console.log(`  ✔ Receiving RTP/MPEG-TS packets on UDP :${RTP_PORT} (${ts.length} bytes)`);
     }
     for (const target of clients) {
@@ -1106,7 +1168,7 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     }
   });
 
-  activeStream = { rtspSess, udpSock, rtcpSock, setupUrl: rtspUrl, clients, ffmpegProcs, channel: ch };
+  activeStream = streamState;
   stbHasActiveRtsp = true;
   const localStreamUrl = `http://127.0.0.1:${activeHttpPort}/stream`;
   console.log(`  ▶ Streaming ${ch.ServiceName}  →  ${localStreamUrl}`);
@@ -1164,7 +1226,10 @@ async function fetchAll(host, port, onProgress, fetchCtx = null) {
       arr.sort((a, b) => (a.ServiceIndex ?? 0) - (b.ServiceIndex ?? 0));
     }
 
-    return { stb, satellites, transponders, fav, channels: enriched, bySat };
+    const powerState = isStbStandby(stb) ? "off" : "on";
+    setDevicePowerState(host, powerState);
+
+    return { stb, powerState, satellites, transponders, fav, channels: enriched, bySat };
   } catch (err) {
     if (fetchCtx?.cancelled) {
       closePersistentSession();
@@ -1198,6 +1263,7 @@ let cache = null;
 
 // Track last-known playing ServiceIndex for fast now-playing queries
 let _lastKnownPlayingIdx = null;
+let _npPollCount = 0;
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${activeHttpPort}`);
@@ -1279,6 +1345,18 @@ const server = http.createServer((req, res) => {
     return respond(res, 200, { ok: true, cancelled: Boolean(activeFetch) });
   }
 
+  // ── Disconnect from current receiver ─────────────────────────────
+  if (pathname === "/api/disconnect" && req.method === "POST") {
+    (async () => {
+      try { await stopStream(persistentSess); } catch (_) { }
+      closePersistentSession();
+      cache = null;
+      _lastKnownPlayingIdx = null;
+      respond(res, 200, { ok: true });
+    })();
+    return;
+  }
+
   // ── Cached data ──────────────────────────────────────────────────
   if (pathname === "/api/data" && req.method === "GET") {
     if (!cache) return respond(res, 404, { error: "No data — connect first" });
@@ -1291,9 +1369,10 @@ const server = http.createServer((req, res) => {
 
     const host = url.searchParams.get("host");
     const port = Number(url.searchParams.get("port") || RECV_PORT);
+    const checkPower = url.searchParams.get("checkPower") === "1";
     if (!host) {
       const playing = cache.channels.find(c => c.Playing === 1) ?? null;
-      return respond(res, 200, { playing, live: false });
+      return respond(res, 200, { playing, live: false, powerState: cache.powerState || "unknown" });
     }
 
     (async () => {
@@ -1301,9 +1380,31 @@ const server = http.createServer((req, res) => {
         if (_sessionBusy) {
           // Session is owned by fetch or channel-switch — return cached value
           const playing = cache.channels.find(c => c.Playing === 1) ?? null;
-          return respond(res, 200, { playing, live: false, busy: true });
+          return respond(res, 200, { playing, live: false, busy: true, powerState: cache.powerState || "unknown" });
         }
         const sess = await getSession();
+        _npPollCount++;
+
+        let powerState = cache.powerState || "on";
+        if (checkPower || powerState === "off" || (_npPollCount % 3 === 0)) {
+          try {
+            const stbRaw = await sess.queryQueued(15, buildReq(15), 5000);
+            const stbObj = Array.isArray(stbRaw) ? stbRaw[0] : stbRaw;
+            if (stbObj && typeof stbObj === "object") {
+              cache.stb = stbObj;
+              if (isStbStandby(stbObj)) {
+                powerState = "off";
+              } else if (checkPower || activeStream?.rtpPacketCount > 0) {
+                powerState = "on";
+              }
+            }
+          } catch (_) { }
+        }
+        if (activeStream && activeStream.rtpPacketCount > 0) {
+          powerState = "on";
+        }
+        setDevicePowerState(host, powerState);
+
         const total = cache.channels.length;
 
         let foundChannel = null;
@@ -1365,10 +1466,10 @@ const server = http.createServer((req, res) => {
           }
         }
 
-        respond(res, 200, { playing: foundChannel, live: true });
+        respond(res, 200, { playing: foundChannel, live: true, powerState: cache.powerState || "on" });
       } catch (err) {
         const playing = cache.channels.find(c => c.Playing === 1) ?? null;
-        respond(res, 200, { playing, live: false, error: err.message });
+        respond(res, 200, { playing, live: false, error: err.message, powerState: cache.powerState || "unknown" });
       }
     })();
     return;
@@ -1444,6 +1545,9 @@ const server = http.createServer((req, res) => {
           streamUrl,
         });
       } catch (err) {
+        if (err.receiverOff) {
+          return respond(res, 503, { error: err.message, receiverOff: true, powerState: "off" });
+        }
         return respond(res, 500, { error: err.message });
       }
     });
@@ -1573,6 +1677,47 @@ const server = http.createServer((req, res) => {
     console.log(`  ▶ Web stream (raw) attached for ${activeStream.channel?.ServiceName}`);
     activeStream.clients.add(res);
     req.on("close", () => activeStream?.clients.delete(res));
+    return;
+  }
+
+  // ── Stream health / receiver power check ─────────────────────────
+  if (pathname === "/api/stream/status" && req.method === "GET") {
+    (async () => {
+      if (!activeStream) {
+        return respond(res, 200, {
+          active: false,
+          rtpPackets: 0,
+          elapsedMs: 0,
+          lastRtpAgoMs: null,
+          receiverOff: cache?.powerState === "off",
+          powerState: cache?.powerState || "unknown",
+        });
+      }
+
+      const elapsedMs = Date.now() - activeStream.startedAt;
+      const rtpPackets = activeStream.rtpPacketCount;
+      const lastRtpAgoMs = activeStream.lastRtpAt ? (Date.now() - activeStream.lastRtpAt) : null;
+      let receiverOff = cache?.powerState === "off";
+
+      const stalled = (rtpPackets === 0 && elapsedMs >= 3800) || (lastRtpAgoMs !== null && lastRtpAgoMs >= 5000);
+      if (stalled && persistentSess && persistentSess.socket && !persistentSess.socket.destroyed && !_sessionBusy) {
+        try {
+          // Control port still responds while RTP stream is completely dead → STB is in standby/off
+          await persistentSess.queryQueued(26, buildKeepAlive(), 2000);
+          receiverOff = true;
+          setDevicePowerState(activeStream.host, "off");
+        } catch (_) { }
+      }
+
+      return respond(res, 200, {
+        active: true,
+        rtpPackets,
+        elapsedMs,
+        lastRtpAgoMs,
+        receiverOff,
+        powerState: receiverOff ? "off" : (rtpPackets > 0 ? "on" : (cache?.powerState || "unknown")),
+      });
+    })();
     return;
   }
 

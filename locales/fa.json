@@ -122,6 +122,17 @@
     "msgFallbackAac": "پخش مستقیم پشتیبانی نشد ({reason}) — تغییر به صدای AAC…",
     "msgFallbackTranscode": "در حال تغییر به حالت سازگار H.264+AAC…",
     "msgPlaybackError": "خطای پخش ({reason}) — حالت جریان را تغییر دهید",
+    "receiversFound": "{count} رسیور",
+    "discoveredReceiversTitle": "رسیورهای یافت‌شده ({count})",
+    "connectedBadge": "متصل",
+    "disconnect": "قطع اتصال",
+    "disconnectedMsg": "اتصال رسیور قطع شد",
+    "deviceOffBadge": "خاموش",
+    "receiverOffTitle": "رسیور خاموش است",
+    "receiverOffSub": "رسیور در شبکه در دسترس است، اما به نظر می‌رسد خاموش (در حالت آماده‌باش) است و امکان پخش تصویر وجود ندارد. رسیور را روشن کنید و دوباره امتحان کنید.",
+    "receiverOffShort": "رسیور خاموش است (آماده‌باش) — جریانی دریافت نشد",
+    "checkReceiverBtn": "بررسی مجدد",
+    "okBtn": "متوجه شدم",
     "unknown": "نامشخص"
   },
   "stbKeys": {

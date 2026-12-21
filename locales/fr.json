@@ -122,6 +122,17 @@
     "msgFallbackAac": "TS direct non supporté ({reason}) — passage en audio AAC…",
     "msgFallbackTranscode": "Passage en mode compatible H.264+AAC…",
     "msgPlaybackError": "Erreur de lecture ({reason}) — essayez un autre mode",
+    "receiversFound": "{count} récepteurs",
+    "discoveredReceiversTitle": "Récepteurs détectés ({count})",
+    "connectedBadge": "Connecté",
+    "disconnect": "Déconnecter",
+    "disconnectedMsg": "Déconnecté du récepteur",
+    "deviceOffBadge": "Éteint",
+    "receiverOffTitle": "Le récepteur est éteint",
+    "receiverOffSub": "Le récepteur répond sur le réseau, mais il semble être éteint (en veille) et ne peut pas diffuser de vidéo. Allumez le récepteur puis réessayez.",
+    "receiverOffShort": "Récepteur éteint (veille) — aucun flux reçu",
+    "checkReceiverBtn": "Vérifier",
+    "okBtn": "OK",
     "unknown": "Inconnu"
   },
   "stbKeys": {

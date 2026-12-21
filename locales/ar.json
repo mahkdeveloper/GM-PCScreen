@@ -122,6 +122,17 @@
     "msgFallbackAac": "البث المباشر غير مدعوم ({reason}) — التحويل إلى صوت AAC…",
     "msgFallbackTranscode": "جاري التحويل إلى وضع التوافق الكامل H.264+AAC…",
     "msgPlaybackError": "خطأ في التشغيل ({reason}) — جرّب تغيير وضع البث",
+    "receiversFound": "{count} أجهزة استقبال",
+    "discoveredReceiversTitle": "أجهزة الاستقبال المكتشفة ({count})",
+    "connectedBadge": "متصل",
+    "disconnect": "قطع الاتصال",
+    "disconnectedMsg": "تم قطع الاتصال بجهاز الاستقبال",
+    "deviceOffBadge": "متوقف",
+    "receiverOffTitle": "جهاز الاستقبال مطفأ",
+    "receiverOffSub": "جهاز الاستقبال متاح على الشبكة، لكنه يبدو مطفأً (في وضع الاستعداد) ولا يمكنه بث الفيديو. شغّل الجهاز وحاول مرة أخرى.",
+    "receiverOffShort": "جهاز الاستقبال مطفأ (استعداد) — لم يتم استلام أي بث",
+    "checkReceiverBtn": "إعادة الفحص",
+    "okBtn": "حسناً",
     "unknown": "غير معروف"
   },
   "stbKeys": {

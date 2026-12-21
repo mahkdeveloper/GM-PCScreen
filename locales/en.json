@@ -122,6 +122,17 @@
     "msgFallbackAac": "Direct TS unsupported ({reason}) — switching to AAC Audio…",
     "msgFallbackTranscode": "Switching to Full H.264+AAC compat mode…",
     "msgPlaybackError": "Playback error ({reason}) — try switching stream mode",
+    "receiversFound": "{count} receivers",
+    "discoveredReceiversTitle": "Discovered Receivers ({count})",
+    "connectedBadge": "Connected",
+    "disconnect": "Disconnect",
+    "disconnectedMsg": "Disconnected from receiver",
+    "deviceOffBadge": "Off",
+    "receiverOffTitle": "Receiver is Turned Off",
+    "receiverOffSub": "The receiver is still reachable on the network, but it appears to be turned off (standby) and cannot stream video. Turn on the receiver and try again.",
+    "receiverOffShort": "Receiver is turned off (standby) — no stream received",
+    "checkReceiverBtn": "Check Again",
+    "okBtn": "OK",
     "unknown": "Unknown"
   },
   "stbKeys": {
