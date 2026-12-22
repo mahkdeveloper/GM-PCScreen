@@ -68,15 +68,3 @@ To add a new language:
 3. Translate the entries under `strings` and `stbKeys`.
 4. Reload or open the language dropdown—new `.json` files are discovered automatically.
 
----
-
-## Automated GitHub Releases
-
-This repository includes [`.github/workflows/release.yml`](.github/workflows/release.yml) to build Windows, macOS, and Linux installers automatically on GitHub Actions:
-
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
-
-GitHub Actions will compile all three platforms and attach the build outputs to a draft release on your GitHub **Releases** page for review and publishing.
