@@ -16,7 +16,7 @@
   "keywords": [],
   "homepage": "https://github.com/mahkdeveloper/GM-PCScreen",
   "author": "mahkdeveloper <mahkdeveloper@proton.me>",
-  "license": "ISC",
+  "license": "MIT",
   "type": "commonjs",
   "dependencies": {
     "ffmpeg-static": "^5.3.0",
