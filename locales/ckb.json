@@ -133,6 +133,17 @@
     "receiverOffShort": "ڕیسیڤەر کوژاوەتەوە (چاوەڕوانی) — هیچ پەخشێک نەگەیشت",
     "checkReceiverBtn": "پشکنینەوە",
     "okBtn": "باشە",
+    "epgBtn": "EPG",
+    "epgBtnTitle": "نیشاندان/شاردنەوەی خشتەی بەرنامەکان (E)",
+    "epgLoading": "بارکردنی خشتەی بەرنامەکان…",
+    "epgEmpty": "هیچ زانیارییەکی EPG بۆ ئەم کەناڵە بەردەست نییە.",
+    "epgError": "هەڵە لە بارکردنی EPG: {err}",
+    "epgToday": "ئەمڕۆ",
+    "epgTomorrow": "سبەینێ",
+    "epgNowBadge": "ئێستا",
+    "epgNoTitle": "[بێ ناونیشان]",
+    "epgRefreshTitle": "نوێکردنەوەی EPG",
+    "epgCloseTitle": "داخستنی EPG",
     "unknown": "نەزانراو"
   },
   "stbKeys": {

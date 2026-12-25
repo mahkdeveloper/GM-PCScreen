@@ -133,6 +133,17 @@
     "receiverOffShort": "رسیڤٱر خاموشٱ (آمادٱباش) — هؽچ پٱخشی نٱرس",
     "checkReceiverBtn": "چٱک دۏوارٱ",
     "okBtn": "باشٱ",
+    "epgBtn": "EPG",
+    "epgBtnTitle": "نشۊن دائن/شاردن خٱشتٱ بٱرنامٱیاٛل (E)",
+    "epgLoading": "دِ هال گرتن خٱشتٱ بٱرنامٱیاٛل…",
+    "epgEmpty": "هؽچ دۊنٱسنی EPG سؽ اؽ شٱبٱکٱ دِ دٱسرٱس نؽ.",
+    "epgError": "خٱتا دِ گرتن EPG: {err}",
+    "epgToday": "اؽمرۊ",
+    "epgTomorrow": "سۏڤا",
+    "epgNowBadge": "هٱسا",
+    "epgNoTitle": "[بؽ‌تیتر]",
+    "epgRefreshTitle": "نو کردن EPG",
+    "epgCloseTitle": "بٱستن EPG",
     "unknown": "ناشناس"
   },
   "stbKeys": {

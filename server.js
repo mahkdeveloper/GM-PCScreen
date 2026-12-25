@@ -310,6 +310,98 @@ function buildSatSwitch(satIndex) {
   }));
 }
 
+function buildEpgRequest(serviceIds) {
+  const ids = Array.isArray(serviceIds) ? serviceIds : [serviceIds];
+  return buildFrame(JSON.stringify({
+    array: ids.map(id => ({ ProgramId: String(id) })),
+    request: "5",
+  }));
+}
+
+function parseEpgMinutes(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const s = String(value).trim();
+  if (/^\d{3,4}$/.test(s)) {
+    const padded = s.padStart(4, "0");
+    const h = parseInt(padded.slice(0, 2), 10);
+    const m = parseInt(padded.slice(2, 4), 10);
+    if (h >= 0 && h <= 23 && m >= 0 && m <= 59) return h * 60 + m;
+  }
+  if (/^\d+$/.test(s)) {
+    const m = parseInt(s, 10);
+    if (m >= 0 && m < 24 * 60) return m;
+  }
+  return null;
+}
+
+function formatEpgTime(value) {
+  if (value === null || value === undefined || value === "") return "??:??";
+  const s = String(value).trim();
+  if (/^\d{3,4}$/.test(s)) {
+    const padded = s.padStart(4, "0");
+    return `${padded.slice(0, 2)}:${padded.slice(2, 4)}`;
+  }
+  const mins = parseEpgMinutes(value);
+  if (mins !== null) {
+    return `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+  }
+  return s;
+}
+
+function normalizeEpgResponse(epgRaw, serviceId) {
+  const prog = Array.isArray(epgRaw) ? epgRaw[0] : epgRaw;
+  if (!prog || typeof prog !== "object") {
+    return { serviceId, progNo: null, originalNetId: null, transportStreamId: null, days: [] };
+  }
+
+  const dailyList = Array.isArray(prog.daily_epg_list) ? prog.daily_epg_list : [];
+  const days = dailyList.map((day, dayOffset) => {
+    const rawEvents = Array.isArray(day?.event_list) ? day.event_list : [];
+    const events = rawEvents.map((ev) => {
+      const startRaw = ev.event_start_time ?? ev.start_time ?? ev.startTime ?? ev.time;
+      const endRaw = ev.event_end_time ?? ev.end_time ?? ev.endTime;
+      const start = formatEpgTime(startRaw);
+      const end = endRaw !== undefined && endRaw !== null ? formatEpgTime(endRaw) : null;
+      const startMinutes = parseEpgMinutes(startRaw);
+      const endMinutes = parseEpgMinutes(endRaw);
+
+      const contents = Array.isArray(ev.event_content_list) ? ev.event_content_list : [];
+      const titles = [];
+      const descriptions = [];
+      for (const content of contents) {
+        const title = content?.event_title || content?.event_titile || content?.event_name || content?.title;
+        if (title && !titles.includes(title)) titles.push(title);
+      }
+      if (!titles.length) {
+        const fallbackTitle = ev.event_name || ev.name || ev.title || "";
+        if (fallbackTitle) titles.push(fallbackTitle);
+      }
+      for (const content of contents) {
+        const desc = content?.event_desc || content?.event_description;
+        if (desc && !titles.includes(desc) && !descriptions.includes(desc)) {
+          descriptions.push(desc);
+        }
+      }
+
+      return { start, end, startMinutes, endMinutes, titles, descriptions };
+    });
+
+    return {
+      dayOffset,
+      eventValidNum: day?.event_valid_num ?? events.length,
+      events,
+    };
+  });
+
+  return {
+    serviceId,
+    progNo: prog.prog_no ?? null,
+    originalNetId: prog.original_net_id ?? null,
+    transportStreamId: prog.transport_stream_id ?? null,
+    days,
+  };
+}
+
 const POL = { 0: "H", 1: "V", 2: "L", 3: "R" };
 const FEC = {
   0: "Auto", 1: "1/2", 2: "3/4", 3: "5/6", 4: "7/8",
@@ -1264,6 +1356,8 @@ let cache = null;
 // Track last-known playing ServiceIndex for fast now-playing queries
 let _lastKnownPlayingIdx = null;
 let _npPollCount = 0;
+const epgCache = new Map(); // serviceId -> { ts, data }
+const EPG_CACHE_TTL_MS = 60000;
 
 const server = http.createServer((req, res) => {
   const url = new URL(req.url, `http://localhost:${activeHttpPort}`);
@@ -1312,6 +1406,7 @@ const server = http.createServer((req, res) => {
         }, fetchCtx);
         if (fetchCtx.cancelled) throw createCancelError();
         cache = data;
+        epgCache.clear();
 
         // Update last-known playing index from fresh data
         const playing = cache.channels.find(c => c.Playing === 1);
@@ -1352,6 +1447,7 @@ const server = http.createServer((req, res) => {
       closePersistentSession();
       cache = null;
       _lastKnownPlayingIdx = null;
+      epgCache.clear();
       respond(res, 200, { ok: true });
     })();
     return;
@@ -1551,6 +1647,34 @@ const server = http.createServer((req, res) => {
         return respond(res, 500, { error: err.message });
       }
     });
+    return;
+  }
+
+  // ── Channel EPG (request=5) ──────────────────────────────────────
+  if (pathname === "/api/epg" && req.method === "GET") {
+    const serviceId = url.searchParams.get("serviceId");
+    const refresh = url.searchParams.get("refresh") === "1";
+    if (!serviceId) return respond(res, 400, { error: "serviceId required" });
+
+    const cached = !refresh ? epgCache.get(serviceId) : null;
+    if (cached && (Date.now() - cached.ts) < EPG_CACHE_TTL_MS) {
+      return respond(res, 200, cached.data);
+    }
+
+    (async () => {
+      try {
+        if (_sessionBusy) {
+          return respond(res, 503, { error: "Receiver busy", busy: true });
+        }
+        const sess = await getSession();
+        const raw = await sess.queryQueued(5, buildEpgRequest(serviceId), 15000);
+        const data = normalizeEpgResponse(raw, serviceId);
+        epgCache.set(serviceId, { ts: Date.now(), data });
+        return respond(res, 200, data);
+      } catch (err) {
+        return respond(res, 500, { error: err.message });
+      }
+    })();
     return;
   }
 

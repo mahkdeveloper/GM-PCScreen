@@ -133,6 +133,17 @@
     "receiverOffShort": "جهاز الاستقبال مطفأ (استعداد) — لم يتم استلام أي بث",
     "checkReceiverBtn": "إعادة الفحص",
     "okBtn": "حسناً",
+    "epgBtn": "EPG",
+    "epgBtnTitle": "إظهار/إخفاء دليل البرامج (E)",
+    "epgLoading": "جاري تحميل دليل البرامج…",
+    "epgEmpty": "لا تتوفر بيانات EPG لهذه القناة.",
+    "epgError": "فشل تحميل EPG: {err}",
+    "epgToday": "اليوم",
+    "epgTomorrow": "غداً",
+    "epgNowBadge": "الآن",
+    "epgNoTitle": "[بدون عنوان]",
+    "epgRefreshTitle": "تحديث EPG",
+    "epgCloseTitle": "إغلاق EPG",
     "unknown": "غير معروف"
   },
   "stbKeys": {

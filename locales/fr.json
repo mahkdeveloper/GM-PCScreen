@@ -133,6 +133,17 @@
     "receiverOffShort": "Récepteur éteint (veille) — aucun flux reçu",
     "checkReceiverBtn": "Vérifier",
     "okBtn": "OK",
+    "epgBtn": "EPG",
+    "epgBtnTitle": "Afficher/masquer le guide des programmes (E)",
+    "epgLoading": "Chargement du guide EPG…",
+    "epgEmpty": "Aucune donnée EPG disponible pour cette chaîne.",
+    "epgError": "Échec du chargement EPG : {err}",
+    "epgToday": "Aujourd'hui",
+    "epgTomorrow": "Demain",
+    "epgNowBadge": "EN COURS",
+    "epgNoTitle": "[Sans titre]",
+    "epgRefreshTitle": "Actualiser l'EPG",
+    "epgCloseTitle": "Fermer l'EPG",
     "unknown": "Inconnu"
   },
   "stbKeys": {

@@ -133,6 +133,17 @@
     "receiverOffShort": "Receiver is turned off (standby) — no stream received",
     "checkReceiverBtn": "Check Again",
     "okBtn": "OK",
+    "epgBtn": "EPG",
+    "epgBtnTitle": "Toggle Program Guide (E)",
+    "epgLoading": "Loading EPG…",
+    "epgEmpty": "No EPG data available for this channel.",
+    "epgError": "Failed to load EPG: {err}",
+    "epgToday": "Today",
+    "epgTomorrow": "Tomorrow",
+    "epgNowBadge": "NOW",
+    "epgNoTitle": "[No title]",
+    "epgRefreshTitle": "Refresh EPG",
+    "epgCloseTitle": "Close EPG",
     "unknown": "Unknown"
   },
   "stbKeys": {

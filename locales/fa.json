@@ -133,6 +133,17 @@
     "receiverOffShort": "رسیور خاموش است (آماده‌باش) — جریانی دریافت نشد",
     "checkReceiverBtn": "بررسی مجدد",
     "okBtn": "متوجه شدم",
+    "epgBtn": "EPG",
+    "epgBtnTitle": "نمایش/مخفی کردن جدول برنامه‌ها (E)",
+    "epgLoading": "در حال دریافت جدول برنامه‌ها…",
+    "epgEmpty": "اطلاعات EPG برای این شبکه موجود نیست.",
+    "epgError": "خطا در دریافت EPG: {err}",
+    "epgToday": "امروز",
+    "epgTomorrow": "فردا",
+    "epgNowBadge": "در حال پخش",
+    "epgNoTitle": "[بدون عنوان]",
+    "epgRefreshTitle": "به‌روزرسانی EPG",
+    "epgCloseTitle": "بستن EPG",
     "unknown": "نامشخص"
   },
   "stbKeys": {
