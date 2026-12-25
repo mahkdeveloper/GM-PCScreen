@@ -1952,7 +1952,7 @@ function applyTranslations() {
 
   if (_connectedHost) {
     populateSatSelect();
-    selectSat(activeSat);
+    selectSat(activeSat, { scroll: false });
   } else {
     document.getElementById("sat-select").innerHTML =
       `<option value="__ALL__">${esc(t("allSatellites"))}</option>`;
@@ -2354,6 +2354,7 @@ async function loadData(host, port) {
   _devicePowerState = data.powerState || "on";
   allChannels = data.channels ?? [];
   bySat = data.bySat ?? {};
+  assignSatChannelNums();
   transponders = data.transponders ?? [];
   satellites = data.satellites ?? [];
   stbInfo = data.stb ?? {};
@@ -2522,10 +2523,60 @@ function populateSatSelect() {
   sel.innerHTML = opts.join("");
 }
 
-function selectSat(id) {
+function assignSatChannelNums() {
+  const numBySid = new Map();
+  for (const arr of Object.values(bySat)) {
+    const sorted = [...arr].sort((a, b) => (a.ServiceIndex ?? 0) - (b.ServiceIndex ?? 0));
+    let tvNum = 0;
+    let radioNum = 0;
+    for (const ch of sorted) {
+      const satNum = ch.Radio ? ++radioNum : ++tvNum;
+      ch._satIndexNum = satNum;
+      if (ch.ServiceID) numBySid.set(ch.ServiceID, satNum);
+    }
+  }
+  for (const ch of allChannels) {
+    if (ch._satIndexNum == null && ch.ServiceID && numBySid.has(ch.ServiceID)) {
+      ch._satIndexNum = numBySid.get(ch.ServiceID);
+    }
+  }
+}
+
+function getDisplayChannelNum(ch) {
+  if (!ch) return "";
+  if (activeSat !== "__ALL__" && ch._satName === activeSat && ch._satIndexNum != null) {
+    return ch._satIndexNum;
+  }
+  return ch.ServiceIndex ?? "";
+}
+
+function selectSat(id, { scroll = true } = {}) {
   activeSat = id;
   document.getElementById("sat-select").value = id;
   applyFilter();
+  if (_watchingSid && _watchingResult) {
+    const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+    if (ch) updateOsd(ch, _watchingResult);
+  }
+  if (scroll) {
+    const list = document.getElementById("ch-list");
+    const playingCh = (_watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null)
+      || allChannels.find(c => c.Playing === 1);
+    const shouldScrollToPlaying = Boolean(
+      playingCh && (id === "__ALL__" || playingCh._satName === id)
+    );
+    requestAnimationFrame(() => {
+      if (shouldScrollToPlaying) {
+        const sid = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(playingCh.ServiceID) : playingCh.ServiceID;
+        const card = document.querySelector(`.ch-card[data-sid="${sid}"]`);
+        if (card) {
+          card.scrollIntoView({ block: "center", behavior: "smooth" });
+          return;
+        }
+      }
+      if (list) list.scrollTop = 0;
+    });
+  }
 }
 
 function toggleFilter(key) {
@@ -2540,7 +2591,13 @@ function applyFilter() {
   const term = document.getElementById("filter-input").value.trim().toLowerCase();
   let chs = activeSat === "__ALL__" ? allChannels : (bySat[activeSat] ?? []);
 
-  if (term) chs = chs.filter(c => (c.ServiceName ?? "").toLowerCase().includes(term) || String(c.ServiceIndex ?? "").includes(term));
+  if (term) {
+    chs = chs.filter(c =>
+      (c.ServiceName ?? "").toLowerCase().includes(term) ||
+      String(getDisplayChannelNum(c)).includes(term) ||
+      String(c.ServiceIndex ?? "").includes(term)
+    );
+  }
   if (filters.sametp && _currentTpIndex != null) chs = chs.filter(c => c._tpIndex === _currentTpIndex);
   if (filters.tv) chs = chs.filter(c => !c.Radio);
   if (filters.radio) chs = chs.filter(c => c.Radio);
@@ -2573,7 +2630,7 @@ function renderGuide() {
 
     return `<div class="ch-card${sameTp ? " same-tp" : ""}${isTv ? " tv-live" : ""}${isWatching ? " watching" : ""}"
                  data-sid="${esc(ch.ServiceID)}" data-idx="${idx}" onclick="onChannelCardClick('${esc(ch.ServiceID)}', ${idx})">
-      <div class="ch-num ltr-num">${ch.ServiceIndex ?? ""}</div>
+      <div class="ch-num ltr-num">${getDisplayChannelNum(ch)}</div>
       <div class="ch-main">
         <div class="ch-title"><span>${esc(ch.ServiceName ?? "")}</span></div>
         <div class="ch-sub">
@@ -2860,7 +2917,8 @@ videoEl.addEventListener("error", () => {
 });
 
 function updateOsd(ch, result) {
-  document.getElementById("osd-num").textContent = ch.ServiceIndex ?? "—";
+  const num = getDisplayChannelNum(ch);
+  document.getElementById("osd-num").textContent = num !== "" ? num : "—";
   document.getElementById("osd-name").textContent = ch.ServiceName ?? "";
   document.getElementById("osd-meta").innerHTML = [
     ch._satName ? `<span>${esc(ch._satName)}</span>` : "",

@@ -1316,6 +1316,11 @@ async function fetchAll(host, port, onProgress, fetchCtx = null) {
     }
     for (const arr of Object.values(bySat)) {
       arr.sort((a, b) => (a.ServiceIndex ?? 0) - (b.ServiceIndex ?? 0));
+      let tvNum = 0;
+      let radioNum = 0;
+      for (const ch of arr) {
+        ch._satIndexNum = ch.Radio ? ++radioNum : ++tvNum;
+      }
     }
 
     const powerState = isStbStandby(stb) ? "off" : "on";
