@@ -111,6 +111,7 @@
     "msgConnected": "Connected to {name} · {count} channels",
     "msgStartingIndep": "Starting {name} (TV stays on current channel)…",
     "msgTuning": "Tuning {name}…",
+    "msgStbChannelChanged": "Receiver switched to {name} — tuning stream…",
     "msgPlayFailed": "Play failed: {err}",
     "msgRadioPlaying": "Playing live radio ({mode} stream)…",
     "msgDirectTs": "Direct MPEG-TS",

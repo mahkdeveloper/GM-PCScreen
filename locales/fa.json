@@ -111,6 +111,7 @@
     "msgConnected": "متصل به {name} · {count} شبکه",
     "msgStartingIndep": "در حال شروع {name} (تلویزیون روی شبکه فعلی می‌ماند)…",
     "msgTuning": "در حال تنظیم {name}…",
+    "msgStbChannelChanged": "رسیور به شبکه {name} تغییر یافت — در حال اتصال به جریان…",
     "msgPlayFailed": "خطا در پخش: {err}",
     "msgRadioPlaying": "در حال پخش رادیو زنده ({mode})…",
     "msgDirectTs": "MPEG-TS مستقیم",

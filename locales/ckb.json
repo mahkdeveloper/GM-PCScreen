@@ -111,6 +111,7 @@
     "msgConnected": "پەیوەست بوو بە {name} · {count} کەناڵ",
     "msgStartingIndep": "دەستپێکردنی {name} (تەلەفزیۆن لەسەر کەناڵی ئێستا دەمێنێتەوە)…",
     "msgTuning": "ڕێکخستنی {name}…",
+    "msgStbChannelChanged": "ڕیسیڤەر گۆڕدرا بۆ {name} — پەیوەستکردنی پەخش…",
     "msgPlayFailed": "پەخش سەرنەکەوت: {err}",
     "msgRadioPlaying": "پەخشی ڕادیۆی ڕاستەوخۆ ({mode})…",
     "msgDirectTs": "MPEG-TS ڕاستەوخۆ",

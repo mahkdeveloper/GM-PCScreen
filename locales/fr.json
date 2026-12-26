@@ -111,6 +111,7 @@
     "msgConnected": "Connecté à {name} · {count} chaînes",
     "msgStartingIndep": "Démarrage de {name} (la TV reste sur sa chaîne)…",
     "msgTuning": "Syntonisation de {name}…",
+    "msgStbChannelChanged": "Récepteur passé sur {name} — connexion au flux…",
     "msgPlayFailed": "Échec de lecture : {err}",
     "msgRadioPlaying": "Radio en direct ({mode})…",
     "msgDirectTs": "MPEG-TS Direct",

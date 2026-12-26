@@ -834,12 +834,34 @@ async function openPersistentSession(host, port, fetchCtx = null) {
     }
   });
 
+  // Track unsolicited STB push frames (e.g. req=2001 fired when physical remote switches TV channel)
+  let remoteSyncPending = false;
+  sess.on("frame", (reqId) => {
+    if (reqId !== 2001 || _sessionBusy || !cache || remoteSyncPending) return;
+    remoteSyncPending = true;
+    setTimeout(async () => {
+      try {
+        if (_sessionBusy || persistentSess !== sess || !sess.socket || sess.socket.destroyed) return;
+        const tvCh = await syncCurrentPlayingFromStb(sess, { allowPageScan: false });
+        if (tvCh && activeStream && tvCh._tpIndex !== activeStream.channel?._tpIndex) {
+          if (!activeStream.externalChannelChange) {
+            console.log(`  ↻ STB remote switched channel → ${tvCh.ServiceName} (${tvCh.ServiceID})`);
+          }
+          activeStream.externalChannelChange = { serviceId: tvCh.ServiceID, channel: tvCh };
+        }
+      } catch (_) {
+      } finally {
+        remoteSyncPending = false;
+      }
+    }, 150);
+  });
+
   persistentSess = sess;
   console.log(`  ✔ Persistent session open → ${host}:${port}`);
 
   // req=26 every 3 s — keeps the STB from dropping us AND keeps the stream alive
   _kaTimer = setInterval(async () => {
-    if (_sessionBusy) return;  // fetch or channel-switch owns the session; skip
+    if (_sessionBusy || persistentSess?._busy) return;  // fetch/switch/query owns the session; skip
     try {
       if (persistentSess) await persistentSess.send(buildKeepAlive());
     } catch (e) {
@@ -878,7 +900,7 @@ function isStbStandby(stb) {
     if (/standby/.test(k)) {
       if (v === "1" || v === "true" || v === "on" || v === "yes" || v === "standby") return true;
     }
-    if (k === "powerstate" || k === "powerstatus" || k === "poweron" || k === "power") {
+    if (k === "powerstate" || k === "powerstatus" || k === "poweron" || k === "power" || k === "stbstatus") {
       if (v === "0" || v === "false" || v === "off" || v === "standby") return true;
     }
   }
@@ -1090,8 +1112,9 @@ function bindUdp(sock, port) {
  *     15 s only if 2001 hasn't arrived yet.  Most same-satellite TP switches
  *     lock in < 3 s.
  */
-async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIndex, sendChannelChange }) {
+async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIndex, sendChannelChange, fromExternalSwitch = false }) {
   const rtspUrl = buildRtspUrl(host, ch);
+  const tvServiceIdAtStart = cache?.channels?.find(c => c.Playing === 1)?.ServiceID ?? ch.ServiceID ?? null;
 
   // ── Tear down previous stream (TEARDOWN + req=1012 in parallel) ──
   if (activeStream || stbHasActiveRtsp) await stopStream(sess);
@@ -1204,7 +1227,21 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     // can settle after the tune command before we hit it with RTSP SETUP.
     if (needsTune) await new Promise(r => setTimeout(r, 200));
 
-    const setupResp = await rtspSess.setup(rtspUrl);
+    let setupResp;
+    try {
+      setupResp = await rtspSess.setup(rtspUrl);
+    } catch (setupErr) {
+      // After an external remote channel change (or cross-TP tune), STB tuner/feng may need ~1s to settle
+      if ((fromExternalSwitch || needsTune) && /RTSP SETUP/i.test(setupErr.message)) {
+        try { rtspSess.socket?.destroy(); } catch (_) { }
+        await new Promise(r => setTimeout(r, 900));
+        rtspSess = new RtspSession(host);
+        await rtspSess.connect();
+        setupResp = await rtspSess.setup(rtspUrl);
+      } else {
+        throw setupErr;
+      }
+    }
     const streamID = setupResp.headers["com.ses.streamid"] ?? "1";
     const streamUrl = `rtsp://${host}:554/stream=${streamID}`;
     await rtspSess.play(streamUrl);
@@ -1215,12 +1252,19 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     try { udpSock.close(); } catch (_) { }
     try { rtcpSock.close(); } catch (_) { }
     try { rtspSess?.socket?.destroy(); } catch (_) { }
-    // If RTSP failed while the TCP control session is still alive, the STB is likely in standby/off
+    // If RTSP failed while the TCP control session is still alive, verify whether STB is in standby
     if (/RTSP /i.test(e.message) && sess?.socket && !sess.socket.destroyed) {
       try {
         await sess.queryQueued(26, buildKeepAlive(), 2000);
-        setDevicePowerState(host, "off");
-        e.receiverOff = true;
+        let switchedAway = false;
+        try {
+          const tvNow = await syncCurrentPlayingFromStb(sess, { allowPageScan: false });
+          if (tvNow && tvNow._tpIndex !== ch._tpIndex) switchedAway = true;
+        } catch (_) { }
+        if (!switchedAway && !fromExternalSwitch) {
+          setDevicePowerState(host, "off");
+          e.receiverOff = true;
+        }
       } catch (_) { }
     }
     throw e;
@@ -1239,10 +1283,14 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     ffmpegProcs,
     channel: ch,
     host,
+    tvServiceIdAtStart,
+    externalChannelChange: null,
+    rtspClosed: false,
     startedAt: Date.now(),
     rtpPacketCount: 0,
     lastRtpAt: 0,
   };
+  rtspSess.socket?.once("close", () => { streamState.rtspClosed = true; });
 
   udpSock.on("message", (msg) => {
     const ts = extractRtpPayload(msg);
@@ -1360,6 +1408,67 @@ let cache = null;
 
 // Track last-known playing ServiceIndex for fast now-playing queries
 let _lastKnownPlayingIdx = null;
+
+function applyPlayingToCache(foundChannel) {
+  if (!foundChannel || !cache) return foundChannel;
+  const enriched = cache.channels.find(c =>
+    (foundChannel.ServiceID && c.ServiceID === foundChannel.ServiceID) ||
+    c.ServiceIndex === foundChannel.ServiceIndex
+  ) ?? foundChannel;
+  for (const ch of cache.channels) {
+    ch.Playing = (ch.ServiceID === enriched.ServiceID) ? 1 : 0;
+  }
+  for (const arr of Object.values(cache.bySat || {})) {
+    for (const ch of arr) {
+      ch.Playing = (ch.ServiceID === enriched.ServiceID) ? 1 : 0;
+    }
+  }
+  if (enriched.ServiceIndex != null) _lastKnownPlayingIdx = enriched.ServiceIndex;
+  return enriched;
+}
+
+async function syncCurrentPlayingFromStb(sess, { allowPageScan = true } = {}) {
+  if (!cache || !sess) return null;
+
+  // Fast path 1: req=3 returns the active TV ServiceID directly (~40ms, zero page scans)
+  try {
+    const raw3 = await sess.queryQueued(3, buildGetCurrentServiceId(), 3000);
+    const sid = (Array.isArray(raw3) ? raw3[0]?.Data : raw3?.Data) ?? null;
+    if (typeof sid === "string" && sid.trim().length >= 8) {
+      const match = cache.channels.find(c => c.ServiceID === sid.trim());
+      if (match) return applyPlayingToCache(match);
+    }
+  } catch (_) { }
+
+  if (!allowPageScan) return null;
+
+  const total = cache.channels.length;
+  let foundChannel = null;
+
+  const fetchPage = async (from, to) => {
+    const page = await sess.queryQueued(0, buildPage(from, to), 10000);
+    return Array.isArray(page) ? page : [];
+  };
+
+  if (_lastKnownPlayingIdx != null && _lastKnownPlayingIdx >= 0 && _lastKnownPlayingIdx < total) {
+    const idx = _lastKnownPlayingIdx;
+    const from = Math.floor(idx / PAGE_SIZE) * PAGE_SIZE;
+    const to = Math.min(from + PAGE_SIZE - 1, total - 1);
+    const page = await fetchPage(from, to);
+    foundChannel = page.find(c => c.Playing === 1) ?? null;
+  }
+
+  if (!foundChannel) {
+    for (let from = 0; from < total; from += PAGE_SIZE) {
+      const to = Math.min(from + PAGE_SIZE - 1, total - 1);
+      const page = await fetchPage(from, to);
+      const hit = page.find(c => c.Playing === 1);
+      if (hit) { foundChannel = hit; break; }
+    }
+  }
+
+  return foundChannel ? applyPlayingToCache(foundChannel) : null;
+}
 let _npPollCount = 0;
 const epgCache = new Map(); // serviceId -> { ts, data }
 const EPG_CACHE_TTL_MS = 60000;
@@ -1506,66 +1615,7 @@ const server = http.createServer((req, res) => {
         }
         setDevicePowerState(host, powerState);
 
-        const total = cache.channels.length;
-
-        let foundChannel = null;
-
-        const fetchPage = async (from, to) => {
-          const page = await sess.queryQueued(0, buildPage(from, to), 10000);
-          return Array.isArray(page) ? page : [];
-        };
-
-        const updateCacheFromPage = (page) => {
-          for (const ch of page) {
-            const cached = cache.channels.find(c => c.ServiceIndex === ch.ServiceIndex);
-            if (cached) {
-              cached.Playing = ch.Playing ?? 0;
-              cached.WillBePlayed = ch.WillBePlayed ?? 0;
-            }
-            for (const arr of Object.values(cache.bySat)) {
-              const bch = arr.find(c => c.ServiceIndex === ch.ServiceIndex);
-              if (bch) {
-                bch.Playing = ch.Playing ?? 0;
-                bch.WillBePlayed = ch.WillBePlayed ?? 0;
-              }
-            }
-          }
-        };
-
-        // Fast path — only fetch the page that contains the last-known playing channel
-        // (Radio channels use high ServiceIndex values like 19999 outside 0..total-1)
-        if (_lastKnownPlayingIdx != null && _lastKnownPlayingIdx >= 0 && _lastKnownPlayingIdx < total) {
-          const idx = _lastKnownPlayingIdx;
-          const from = Math.floor(idx / PAGE_SIZE) * PAGE_SIZE;
-          const to = Math.min(from + PAGE_SIZE - 1, total - 1);
-          const page = await fetchPage(from, to);
-          updateCacheFromPage(page);
-          foundChannel = page.find(c => c.Playing === 1) ?? null;
-          if (foundChannel) _lastKnownPlayingIdx = foundChannel.ServiceIndex;
-        }
-
-        // Slow path — scan all pages (channel changed to a different page)
-        if (!foundChannel) {
-          for (let from = 0; from < total; from += PAGE_SIZE) {
-            const to = Math.min(from + PAGE_SIZE - 1, total - 1);
-            const page = await fetchPage(from, to);
-            updateCacheFromPage(page);
-            const hit = page.find(c => c.Playing === 1);
-            if (hit) { foundChannel = hit; _lastKnownPlayingIdx = hit.ServiceIndex; break; }
-          }
-        }
-
-        // Enrich with cached satellite/transponder data
-        if (foundChannel) {
-          const enriched = cache.channels.find(c => c.ServiceIndex === foundChannel.ServiceIndex);
-          foundChannel = enriched ?? foundChannel;
-        }
-
-        if (foundChannel) {
-          for (const ch of cache.channels) {
-            ch.Playing = (ch.ServiceIndex === foundChannel.ServiceIndex) ? 1 : 0;
-          }
-        }
+        const foundChannel = await syncCurrentPlayingFromStb(sess, { allowPageScan: true });
 
         respond(res, 200, { playing: foundChannel, live: true, powerState: cache.powerState || "on" });
       } catch (err) {
@@ -1604,22 +1654,27 @@ const server = http.createServer((req, res) => {
       let params;
       try { params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
 
-      const { host, port = RECV_PORT, serviceId, switchTv = false } = params;
+      const { host, port = RECV_PORT, serviceId, switchTv = false, fromExternalSwitch = false } = params;
       if (!host || !serviceId) return respond(res, 400, { error: "host and serviceId required" });
 
       const ch = cache.channels.find(c => c.ServiceID === serviceId);
       if (!ch) return respond(res, 404, { error: "Channel not found in cache" });
 
-      const currentlyPlaying = cache.channels.find(c => c.Playing === 1);
-      const sameTransponder = !!(currentlyPlaying && currentlyPlaying._tpIndex === ch._tpIndex);
-      const needsTune = !sameTransponder;
-      const needsSatSwitch = needsTune &&
-        currentlyPlaying != null &&
-        currentlyPlaying._satIndex !== ch._satIndex;
-      const sendChannelChange = Boolean(switchTv || needsTune);
-
       try {
         const sess = await getSession();
+        if (fromExternalSwitch) {
+          await syncCurrentPlayingFromStb(sess, { allowPageScan: false }).catch(() => { });
+        }
+
+        const currentlyPlaying = cache.channels.find(c => c.Playing === 1);
+        const sameTransponder = fromExternalSwitch
+          ? true
+          : !!(currentlyPlaying && currentlyPlaying._tpIndex === ch._tpIndex);
+        const needsTune = !sameTransponder;
+        const needsSatSwitch = needsTune &&
+          currentlyPlaying != null &&
+          currentlyPlaying._satIndex !== ch._satIndex;
+        const sendChannelChange = fromExternalSwitch ? false : Boolean(switchTv || needsTune);
 
         const { streamUrl, rtspUrl } = await startStream(
           host, ch, sess, {
@@ -1627,20 +1682,17 @@ const server = http.createServer((req, res) => {
           needsSatSwitch,
           newSatIndex: ch._satIndex,
           sendChannelChange,
+          fromExternalSwitch,
         }
         );
 
         // Only update TV Playing flags if we actually switched the TV channel
-        if (sendChannelChange) {
-          for (const c of cache.channels) c.Playing = (c.ServiceID === serviceId) ? 1 : 0;
-          for (const arr of Object.values(cache.bySat)) {
-            for (const c of arr) c.Playing = (c.ServiceID === serviceId) ? 1 : 0;
-          }
-          _lastKnownPlayingIdx = ch.ServiceIndex;
+        if (sendChannelChange || fromExternalSwitch) {
+          applyPlayingToCache(ch);
         }
 
         return respond(res, 200, {
-          ok: true, sameTransponder, tvSwitched: sendChannelChange, serviceId,
+          ok: true, sameTransponder, tvSwitched: Boolean(sendChannelChange || fromExternalSwitch), serviceId,
           channelName: ch.ServiceName,
           rtspUrl,
           streamUrl,
@@ -1827,11 +1879,52 @@ const server = http.createServer((req, res) => {
       const rtpPackets = activeStream.rtpPacketCount;
       const lastRtpAgoMs = activeStream.lastRtpAt ? (Date.now() - activeStream.lastRtpAt) : null;
       let receiverOff = cache?.powerState === "off";
+      let extChange = activeStream.externalChannelChange;
 
-      const stalled = (rtpPackets === 0 && elapsedMs >= 3800) || (lastRtpAgoMs !== null && lastRtpAgoMs >= 5000);
+      if (extChange) {
+        return respond(res, 200, {
+          active: true,
+          rtpPackets,
+          elapsedMs,
+          lastRtpAgoMs,
+          receiverOff: false,
+          powerState: "on",
+          externalChannelChange: true,
+          newServiceId: extChange.serviceId,
+          newChannel: extChange.channel,
+        });
+      }
+
+      const stalled = (rtpPackets === 0 && elapsedMs >= 3800) ||
+        (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 2500) ||
+        (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1000));
+
       if (stalled && persistentSess && persistentSess.socket && !persistentSess.socket.destroyed && !_sessionBusy) {
         try {
-          // Control port still responds while RTP stream is completely dead → STB is in standby/off
+          // Check req=3 first: if physical remote switched TV to another transponder, RTP stops without STB turning off
+          const tvCh = await syncCurrentPlayingFromStb(persistentSess, { allowPageScan: false });
+          if (
+            tvCh &&
+            (tvCh._tpIndex !== activeStream.channel?._tpIndex ||
+              (activeStream.tvServiceIdAtStart && tvCh.ServiceID !== activeStream.tvServiceIdAtStart && lastRtpAgoMs >= 2500))
+          ) {
+            extChange = { serviceId: tvCh.ServiceID, channel: tvCh };
+            activeStream.externalChannelChange = extChange;
+            setDevicePowerState(activeStream.host, "on");
+            return respond(res, 200, {
+              active: true,
+              rtpPackets,
+              elapsedMs,
+              lastRtpAgoMs,
+              receiverOff: false,
+              powerState: "on",
+              externalChannelChange: true,
+              newServiceId: extChange.serviceId,
+              newChannel: extChange.channel,
+            });
+          }
+
+          // Otherwise verify receiver isn't turned off / standby
           await persistentSess.queryQueued(26, buildKeepAlive(), 2000);
           receiverOff = true;
           setDevicePowerState(activeStream.host, "off");
@@ -1844,6 +1937,7 @@ const server = http.createServer((req, res) => {
         elapsedMs,
         lastRtpAgoMs,
         receiverOff,
+        externalChannelChange: false,
         powerState: receiverOff ? "off" : (rtpPackets > 0 ? "on" : (cache?.powerState || "unknown")),
       });
     })();
@@ -1989,7 +2083,12 @@ function startServer({ port = HTTP_PORT, host = "127.0.0.1" } = {}) {
           const { rtspSess } = activeStream;
           if (!rtspSess?.socket || rtspSess.socket.destroyed) return;
           try { await rtspSess.keepalive(); }
-          catch (e) { console.warn("RTSP keepalive failed:", e.message); }
+          catch (e) {
+            if (activeStream?.rtspSess === rtspSess) activeStream.rtspClosed = true;
+            if (!/454|closed/i.test(e.message)) {
+              console.warn("RTSP keepalive failed:", e.message);
+            }
+          }
         }, 25000);
       }
       resolve({ server, port: activeHttpPort });

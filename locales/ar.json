@@ -111,6 +111,7 @@
     "msgConnected": "متصل بـ {name} · {count} قناة",
     "msgStartingIndep": "جاري تشغيل {name} (يبقى التلفاز على قناته الحالية)…",
     "msgTuning": "جاري ضبط {name}…",
+    "msgStbChannelChanged": "تم تغيير القناة على جهاز الاستقبال إلى {name} — جاري إعادة البث…",
     "msgPlayFailed": "فشل التشغيل: {err}",
     "msgRadioPlaying": "تشغيل الإذاعة المباشرة ({mode})…",
     "msgDirectTs": "MPEG-TS مباشر",

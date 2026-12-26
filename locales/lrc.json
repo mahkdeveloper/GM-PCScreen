@@ -111,6 +111,7 @@
     "msgConnected": "ڤٱسل بی ڤا {name} · {count} شٱبٱکٱ",
     "msgStartingIndep": "دِ هال را انداختن {name} (تٱلٱڤیزیۊن رۊ شٱبٱکٱ هٱسایی مۊنٱ)…",
     "msgTuning": "دِ هال تٱنزیم {name}…",
+    "msgStbChannelChanged": "رسیڤٱر ئالشت بی ڤا {name} — دِ هال گرتن جٱریان…",
     "msgPlayFailed": "خٱتا دِ پٱخش: {err}",
     "msgRadioPlaying": "رادیو زٱندٱ دِ هال پٱخشٱ ({mode})…",
     "msgDirectTs": "MPEG-TS یٱک‌راست",

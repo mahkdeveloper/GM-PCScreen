@@ -1814,12 +1814,14 @@ let _selectedIdx     = -1;
 let sseSource        = null;
 let _pollTimer       = null;
 let _keepAliveTimer  = null;
+let _streamHealthTimer = null;
 let _osdTimer        = null;
 
 let tsPlayer         = null;
 let _activeMode      = "raw";
 let _fallbackStage   = 0;
 let _playWatchdog    = null;
+let _externalSwitchTargetSid = null;
 
 // ── i18n State ────────────────────────────────────────────────────────────────
 let _locales         = [];
@@ -1990,11 +1992,14 @@ function applyTranslations() {
       renderStandbyOff();
     } else {
       const playing = allChannels.find(c => c.Playing === 1);
-      document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
-      document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
-      document.getElementById("standby-devices").innerHTML = playing
-        ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
-        : "";
+      if (_lastStandbyMode === "stopped") {
+        document.getElementById("standby-title").textContent = t("standbyStoppedTitle");
+        document.getElementById("standby-sub").textContent = t("standbyStoppedSub");
+      } else {
+        document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
+        document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
+      }
+      renderWatchCurrentTvButton(playing);
     }
   }
 
@@ -2391,9 +2396,7 @@ async function loadData(host, port) {
       setStandbyIcon("tv");
       document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
       document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
-      document.getElementById("standby-devices").innerHTML = playing
-        ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
-        : "";
+      renderWatchCurrentTvButton(playing);
       setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || host, count: allChannels.length }));
     }
   } else {
@@ -2401,6 +2404,15 @@ async function loadData(host, port) {
   }
 
   startPolling(host, port);
+}
+
+function renderWatchCurrentTvButton(playing = allChannels.find(c => c.Playing === 1)) {
+  if (_watchingSid || !_connectedHost || _devicePowerState === "off") return;
+  const container = document.getElementById("standby-devices");
+  if (!container) return;
+  container.innerHTML = playing
+    ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
+    : "";
 }
 
 function renderStandbyOff() {
@@ -2434,14 +2446,55 @@ async function checkReceiverPower() {
     setStandbyIcon("tv", false);
     document.getElementById("standby-title").textContent = t("standbyReadyTitle", { model: stbInfo.ProductName || t("receiverDefault") });
     document.getElementById("standby-sub").textContent = t("standbyReadySub", { count: allChannels.length });
-    document.getElementById("standby-devices").innerHTML = playing
-      ? `<button class="btn-pill primary" onclick="watchChannel('${esc(playing.ServiceID)}')">${ICONS.play}<span>${esc(t("watchCurrentTv", { name: playing.ServiceName }))}</span></button>`
-      : "";
+    renderWatchCurrentTvButton(playing);
     setPlayerMsg(t("msgConnected", { name: stbInfo.ProductName || _connectedHost, count: allChannels.length }));
   }
 }
 
 // ── TV Now-Playing Poll ───────────────────────────────────────────────────────
+async function checkStreamHealth() {
+  if (!_watchingSid || !_connectedHost) return false;
+  try {
+    const stRes = await fetch("/api/stream/status");
+    if (!stRes.ok) return false;
+    const st = await stRes.json();
+    if (st.externalChannelChange && st.newServiceId) {
+      await handleExternalStbChannelSwitch(st.newServiceId, st.newChannel);
+      return true;
+    }
+    if (st.receiverOff && ((st.rtpPackets === 0 && st.elapsedMs >= 4200) || (st.lastRtpAgoMs !== null && st.lastRtpAgoMs >= 5000))) {
+      await handleReceiverTurnedOff(t("receiverOffShort"));
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
+
+async function handleExternalStbChannelSwitch(newSid, newCh) {
+  if (!newSid || !_connectedHost) return;
+  if (_externalSwitchTargetSid === newSid) return;
+
+  const targetCh = allChannels.find(c => c.ServiceID === newSid) || newCh;
+  if (targetCh) {
+    for (const c of allChannels) c.Playing = (c.ServiceID === newSid) ? 1 : 0;
+    for (const arr of Object.values(bySat)) {
+      for (const c of arr) c.Playing = (c.ServiceID === newSid) ? 1 : 0;
+    }
+    _currentTpIndex = targetCh._tpIndex ?? _currentTpIndex;
+    renderNowPlaying(targetCh);
+    applyFilter();
+  }
+
+  if (newSid === _watchingSid) return;
+  _externalSwitchTargetSid = newSid;
+  setPlayerMsg(t("msgStbChannelChanged", { name: targetCh?.ServiceName || t("unknown") }));
+  try {
+    await watchChannel(newSid, false, null, { fromExternalSwitch: true });
+  } finally {
+    if (_externalSwitchTargetSid === newSid) _externalSwitchTargetSid = null;
+  }
+}
+
 async function refreshNowPlaying(checkPower = false) {
   if (!_connectedHost) return;
   try {
@@ -2460,24 +2513,13 @@ async function refreshNowPlaying(checkPower = false) {
       showConnectionErrorPopup(t("connLostTitle"), data.error);
       return;
     }
+    if (await checkStreamHealth()) return;
     if (data.powerState && data.powerState !== "unknown" && data.powerState !== _devicePowerState) {
       setDevicePowerUi(data.powerState);
       if (data.powerState === "off" && !_watchingSid) {
         renderStandbyOff();
         setPlayerMsg(t("receiverOffShort"), true);
       }
-    }
-    if (_watchingSid) {
-      try {
-        const stRes = await fetch("/api/stream/status");
-        if (stRes.ok) {
-          const st = await stRes.json();
-          if (st.receiverOff && ((st.rtpPackets === 0 && st.elapsedMs >= 4200) || (st.lastRtpAgoMs !== null && st.lastRtpAgoMs >= 5000))) {
-            await handleReceiverTurnedOff(t("receiverOffShort"));
-            return;
-          }
-        }
-      } catch (_) { }
     }
     const { playing } = data;
     if (!playing) return;
@@ -2493,7 +2535,10 @@ async function refreshNowPlaying(checkPower = false) {
     const enriched = allChannels.find(c => c.ServiceIndex === playing.ServiceIndex) ?? playing;
     _currentTpIndex = enriched._tpIndex ?? _currentTpIndex;
     renderNowPlaying(enriched);
-    if (changed) applyFilter();
+    if (changed) {
+      renderWatchCurrentTvButton(enriched);
+      applyFilter();
+    }
   } catch (_) {}
 }
 
@@ -2675,7 +2720,7 @@ function buildStreamUrlWithMode(baseUrl, mode) {
   return `${baseUrl}?mode=${encodeURIComponent(mode)}`;
 }
 
-async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
+async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null, opts = {}) {
   if (!_connectedHost) {
     setPlayerMsg(t("notConnectedMsg"), true);
     showConnectionErrorPopup(t("notConnectedTitle"), t("notConnectedMsg"));
@@ -2686,13 +2731,16 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
   if (!ch) return;
   if (listIdx != null) _selectedIdx = listIdx;
 
+  const fromExternalSwitch = Boolean(opts?.fromExternalSwitch);
   const switchTv = Boolean(forceSwitchTv);
   const sameTp = _currentTpIndex != null && ch._tpIndex === _currentTpIndex;
 
   document.querySelectorAll(`.ch-card[data-sid="${serviceId}"]`).forEach(el => el.classList.add("switching"));
-  setPlayerMsg(sameTp && !switchTv
-    ? t("msgStartingIndep", { name: ch.ServiceName })
-    : t("msgTuning", { name: ch.ServiceName }));
+  setPlayerMsg(fromExternalSwitch
+    ? t("msgStbChannelChanged", { name: ch.ServiceName })
+    : (sameTp && !switchTv
+      ? t("msgStartingIndep", { name: ch.ServiceName })
+      : t("msgTuning", { name: ch.ServiceName })));
 
   destroyWebPlayer();
 
@@ -2700,11 +2748,11 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
     const resp = await fetch("/api/channel", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ host: _connectedHost, port: _connectedPort, serviceId, switchTv }),
+      body: JSON.stringify({ host: _connectedHost, port: _connectedPort, serviceId, switchTv, fromExternalSwitch }),
     });
     const result = await resp.json();
     if (!resp.ok) {
-      if (result.receiverOff || resp.status === 503) {
+      if (result.receiverOff) {
         await handleReceiverTurnedOff(t("receiverOffShort"));
         return;
       }
@@ -2719,7 +2767,7 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
     _watchingSid = serviceId;
     _watchingResult = result;
 
-    if (result.tvSwitched) {
+    if (result.tvSwitched || fromExternalSwitch) {
       _currentTpIndex = ch._tpIndex ?? _currentTpIndex;
       for (const c of allChannels) c.Playing = (c.ServiceID === serviceId) ? 1 : 0;
       for (const arr of Object.values(bySat)) {
@@ -2765,6 +2813,7 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null) {
 
 function destroyWebPlayer() {
   if (_playWatchdog) { clearTimeout(_playWatchdog); _playWatchdog = null; }
+  if (_streamHealthTimer) { clearInterval(_streamHealthTimer); _streamHealthTimer = null; }
   document.getElementById("unmute-banner").classList.remove("visible");
   if (tsPlayer) {
     try {
@@ -2857,17 +2906,7 @@ function attachWebPlayer(streamUrl, ch, mode) {
   // Watchdog: check stream health at 4.8s; if 0 RTP packets arrived while control works, receiver is off
   _playWatchdog = setTimeout(async () => {
     if (tsPlayer !== player) return;
-    try {
-      const stRes = await fetch("/api/stream/status");
-      if (tsPlayer !== player) return;
-      if (stRes.ok) {
-        const st = await stRes.json();
-        if (st.rtpPackets === 0 && (st.receiverOff || st.elapsedMs >= 4200)) {
-          await handleReceiverTurnedOff(t("receiverOffShort"));
-          return;
-        }
-      }
-    } catch (_) { }
+    if (await checkStreamHealth()) return;
 
     if (tsPlayer !== player) return;
     if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
@@ -2877,20 +2916,14 @@ function attachWebPlayer(streamUrl, ch, mode) {
     }
   }, 4800);
 
+  if (_streamHealthTimer) clearInterval(_streamHealthTimer);
+  _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
+
   setPlayerMsg(t("msgBuffering", { name: ch.ServiceName, mode }));
 }
 
 async function tryAutoFallback(ch, reason) {
-  try {
-    const stRes = await fetch("/api/stream/status");
-    if (stRes.ok) {
-      const st = await stRes.json();
-      if (st.receiverOff && st.rtpPackets === 0) {
-        await handleReceiverTurnedOff(t("receiverOffShort"));
-        return;
-      }
-    }
-  } catch (_) { }
+  if (await checkStreamHealth()) return;
 
   const sel = document.getElementById("stream-mode").value;
   if (sel === "auto" && capabilities.ffmpeg && _watchingResult) {
@@ -3052,6 +3085,7 @@ async function openInVlc() {
 }
 
 async function stopStream() {
+  _externalSwitchTargetSid = null;
   destroyWebPlayer();
   hideOsdImmediate();
   _watchingSid = null;
@@ -3072,7 +3106,7 @@ async function stopStream() {
   setStandbyIcon("tv");
   document.getElementById("standby-title").textContent = t("standbyStoppedTitle");
   document.getElementById("standby-sub").textContent = t("standbyStoppedSub");
-  document.getElementById("standby-devices").innerHTML = "";
+  renderWatchCurrentTvButton();
   applyFilter();
   setPlayerMsg(t("stopped"));
 }
@@ -3133,6 +3167,7 @@ function showReceiverOffPopup() {
 }
 
 async function handleReceiverTurnedOff(shortMsg) {
+  _externalSwitchTargetSid = null;
   destroyWebPlayer();
   hideOsdImmediate();
   _watchingSid = null;
@@ -3188,6 +3223,7 @@ function resetToDeviceSelection(
   _currentTpIndex = null;
   _watchingSid = null;
   _watchingResult = null;
+  _externalSwitchTargetSid = null;
   _selectedIdx = -1;
 
   allChannels = [];
