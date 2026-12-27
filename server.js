@@ -310,6 +310,49 @@ function buildSatSwitch(satIndex) {
   }));
 }
 
+const REMOTE_KEYS = {
+  power: 42, mute: 23, menu: 6, exit: 7,
+  up: 1, left: 3, right: 4, down: 2, ok: 5,
+  red: 8, green: 9, yellow: 10, blue: 11,
+  "0": 12, "1": 13, "2": 14, "3": 15, "4": 16, "5": 17,
+  "6": 18, "7": 19, "8": 20, "9": 21,
+  tv_radio: 22, recall: 29,
+  page_left: 37, page_right: 38,
+  vol_down: 36, vol_up: 35,
+  epg: 32, txt: 34, sub: 31, usb: 43,
+  record: 58, play: 61, pause: 63, stop: 62,
+  rewind: 64, fast_forward: 65, backward: 59, forward: 60,
+};
+
+const REMOTE_ALIASES = {
+  p: "power", m: "mute", u: "up", d: "down", l: "left", r: "right",
+  vu: "vol_up", vd: "vol_down", pgup: "page_right", pgdn: "page_left",
+  "ch+": "page_right", "ch-": "page_left", tv: "tv_radio", "tv/r": "tv_radio",
+  ff: "fast_forward", prev: "backward", next: "forward", rec: "record",
+  back: "exit", enter: "ok",
+};
+
+function resolveRemoteKeyCode(input) {
+  if (input === null || input === undefined) return null;
+  const raw = String(input).trim().toLowerCase();
+  if (!raw) return null;
+  const name = REMOTE_ALIASES[raw] || raw;
+  if (Object.prototype.hasOwnProperty.call(REMOTE_KEYS, name)) {
+    return { key: name, code: REMOTE_KEYS[name] };
+  }
+  if (/^\d+$/.test(raw)) {
+    return { key: raw, code: parseInt(raw, 10) };
+  }
+  return null;
+}
+
+function buildRemoteKey(code) {
+  return buildFrame(JSON.stringify({
+    array: [{ KeyValue: String(code) }],
+    request: "1040",
+  }));
+}
+
 function buildEpgRequest(serviceIds) {
   const ids = Array.isArray(serviceIds) ? serviceIds : [serviceIds];
   return buildFrame(JSON.stringify({
@@ -1707,6 +1750,34 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  // ── STB Remote Controller Key (request=1040) ────────────────────
+  if (pathname === "/api/remote" && req.method === "POST") {
+    let body = "";
+    req.on("data", d => body += d);
+    req.on("end", async () => {
+      let params;
+      try { params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
+
+      const resolved = resolveRemoteKeyCode(params?.key ?? params?.code);
+      if (!resolved) return respond(res, 400, { error: "Unknown or invalid remote key" });
+
+      try {
+        if (_sessionBusy) {
+          return respond(res, 503, { error: "Receiver busy", busy: true });
+        }
+        const sess = await getSession();
+        await sess.queryQueued(1040, buildRemoteKey(resolved.code), 5000);
+        return respond(res, 200, { ok: true, key: resolved.key, code: resolved.code });
+      } catch (err) {
+        if (/not connected/i.test(err.message)) {
+          return respond(res, 503, { error: err.message });
+        }
+        return respond(res, 500, { error: err.message });
+      }
+    });
+    return;
+  }
+
   // ── Channel EPG (request=5) ──────────────────────────────────────
   if (pathname === "/api/epg" && req.method === "GET") {
     const serviceId = url.searchParams.get("serviceId");
@@ -2130,6 +2201,9 @@ module.exports = {
   getLocalSubnets,
   verifyRtspReceiver,
   RtspSession,
+  REMOTE_KEYS,
+  REMOTE_ALIASES,
+  resolveRemoteKeyCode,
   startServer,
   stopServer,
 };
