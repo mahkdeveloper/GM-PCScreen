@@ -18,8 +18,10 @@
 - **Safe Channel Loading:** Locks device switching while loading the channel guide and includes instant cancellation on both client and server.
 - **Same-Transponder Independent Viewing:** Watch channels on the same transponder (`Same TP`) without changing the channel on the physical TV, or use the TV button on any row to tune the physical TV as well.
 - **Built-in Live Player + Compatibility Modes:** Plays MPEG-TS streams directly in-app via `mpegts.js` with automatic fallback to `ffmpeg-static` (`AAC Audio` or `H.264 + AAC` transcoding) when a broadcast uses unsupported codecs.
-- **Theater & Fullscreen Controls:** Double-click video for fullscreen, auto-hiding OSD & cursor when the mouse is idle, keyboard shortcuts (`/` search, `↑`/`↓` channel step, `M` mute, `F` fullscreen), and JSON channel list export.
-- **File-Based Multi-Language Support (LTR & RTL):** Ships with **Luri (Minjai — Papeik script)**, **Persian**, **Sorani Kurdish**, **English** (default), **French**, and **Arabic**, loaded dynamically from `locales/*.json`.
+- **Theater & Fullscreen Controls:** Double-click video for fullscreen, auto-hiding OSD & cursor when the mouse is idle, keyboard shortcuts (`/` search, `↑`/`↓` channel step, `M` mute, `F` fullscreen, `E` EPG, `R` remote), and JSON channel list export.
+- **Channel Program Guide (EPG Overlay):** Toggle an interactive frosted EPG overlay directly on the video player (`EPG` button or `E` key) showing multi-day schedules, live program progress, and automatic updates on channel switch.
+- **Built-in Virtual STB Remote Controller:** Toggle a sleek floating remote drawer (`Remote` button or `R` key) without interrupting the video view, supporting power, numeric keys, D-pad/OK, volume/channel rockers, color keys, PVR transport controls, and optional keyboard capture.
+- **File-Based Multi-Language Support (LTR & RTL):** Ships with 18 languages loaded dynamically from `locales/*.json` (and persisted across launches): **Luri (`lrc`)**, **Sorani Kurdish (`ckb`)**, **Persian (`fa`)**, **Azerbaijani Turkish (Arabic, `azb`)**, **Gilaki (`glk`)**, **Mazandarani (`mzn`)**, **Talysh (`tly`)**, **Arabic (`ar`)**, **Armenian (`hy`)**, **English (`en`, default)**, **French (`fr`)**, **German (`de`)**, **Italian (`it`)**, **Kurmanji Kurdish (`kmr`)**, **Ossetian (`os`)**, **Russian (`ru`)**, **Spanish (`es`)**, and **Turkish (`tr`)**.
 
 ---
 
