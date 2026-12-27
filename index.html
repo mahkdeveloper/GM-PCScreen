@@ -2262,6 +2262,8 @@ let _pollTimer       = null;
 let _keepAliveTimer  = null;
 let _streamHealthTimer = null;
 let _osdTimer        = null;
+let _isTuning        = false;
+let _tuneSeq         = 0;
 
 let tsPlayer         = null;
 let _activeMode      = "raw";
@@ -2730,7 +2732,7 @@ async function connectTo(host, port = 20000) {
     progText.textContent = t("loadingGuide", { done, total });
   });
   sseSource.addEventListener("done", async () => {
-    if (sseSource) { sseSource.close(); sseSource = null; }
+    // Keep sseSource open so sat-switching / sat-progress / sat-locked events reach #player-msg while connected
     setConnectingUi(false);
     await loadData(host, port);
   });
@@ -2909,14 +2911,54 @@ async function checkReceiverPower() {
 }
 
 // ── TV Now-Playing Poll ───────────────────────────────────────────────────────
+let _extWaitTimer = null;
+let _lastExtSyncSid = null;
+
+function syncRemoteUiOnly(newSid, newCh) {
+  const targetCh = allChannels.find(c => c.ServiceID === newSid) || newCh;
+  if (!targetCh) return null;
+  for (const c of allChannels) c.Playing = (c.ServiceID === newSid) ? 1 : 0;
+  for (const arr of Object.values(bySat)) {
+    for (const c of arr) c.Playing = (c.ServiceID === newSid) ? 1 : 0;
+  }
+  _currentTpIndex = targetCh._tpIndex ?? _currentTpIndex;
+  renderNowPlaying(targetCh);
+  if (_lastExtSyncSid !== newSid) {
+    _lastExtSyncSid = newSid;
+    syncSatSelectionForTvChange(targetCh);
+  }
+  return targetCh;
+}
+
 async function checkStreamHealth() {
-  if (!_watchingSid || !_connectedHost) return false;
+  if (!_watchingSid || !_connectedHost || _isTuning) return false;
   try {
     const stRes = await fetch("/api/stream/status");
     if (!stRes.ok) return false;
     const st = await stRes.json();
+    if (st.externalChannelChangePending && st.newServiceId) {
+      if (tsPlayer) destroyWebPlayer();
+      const targetCh = syncRemoteUiOnly(st.newServiceId, st.newChannel);
+      const secs = Math.max(1, Math.ceil((st.remainingWaitMs || 1000) / 1000));
+      setPlayerMsg(t("msgStbChannelWaiting", { name: targetCh?.ServiceName || t("unknown"), secs }));
+      if (_extWaitTimer) clearTimeout(_extWaitTimer);
+      _extWaitTimer = setTimeout(() => { checkStreamHealth(); }, Math.min(1200, Math.max(350, (st.remainingWaitMs || 1000) + 120)));
+      return "waiting";
+    }
     if (st.externalChannelChange && st.newServiceId) {
+      if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
+      _lastExtSyncSid = null;
       await handleExternalStbChannelSwitch(st.newServiceId, st.newChannel);
+      return true;
+    }
+    if (st.waitingForSignal || st.tuningDish) {
+      if (st.tuningDish) {
+        setPlayerMsg(t("msgDishMoving", { msg: t("msgDishRotating", { secs: 60 }), secs: Math.round((st.elapsedMs || 0) / 1000) }));
+      }
+      return "waiting";
+    }
+    if (st.dishTimeout) {
+      setPlayerMsg(t("msgDishTimeout", { sat: st.satName || t("unknown") }), true);
       return true;
     }
     if (st.receiverOff && ((st.rtpPackets === 0 && st.elapsedMs >= 4200) || (st.lastRtpAgoMs !== null && st.lastRtpAgoMs >= 5000))) {
@@ -2925,6 +2967,20 @@ async function checkStreamHealth() {
     }
   } catch (_) {}
   return false;
+}
+
+function syncSatSelectionForTvChange(tvCh) {
+  if (!tvCh) { applyFilter(); return; }
+  if (tvCh._satName && activeSat !== "__ALL__" && activeSat !== tvCh._satName && bySat[tvCh._satName]) {
+    selectSat(tvCh._satName, { scroll: true, scrollTargetCh: tvCh });
+  } else {
+    applyFilter();
+    requestAnimationFrame(() => {
+      const sid = typeof CSS !== "undefined" && CSS.escape ? CSS.escape(tvCh.ServiceID) : tvCh.ServiceID;
+      const card = document.querySelector(`.ch-card[data-sid="${sid}"]`);
+      if (card) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    });
+  }
 }
 
 async function handleExternalStbChannelSwitch(newSid, newCh) {
@@ -2939,7 +2995,7 @@ async function handleExternalStbChannelSwitch(newSid, newCh) {
     }
     _currentTpIndex = targetCh._tpIndex ?? _currentTpIndex;
     renderNowPlaying(targetCh);
-    applyFilter();
+    syncSatSelectionForTvChange(targetCh);
   }
 
   if (newSid === _watchingSid) return;
@@ -2953,7 +3009,7 @@ async function handleExternalStbChannelSwitch(newSid, newCh) {
 }
 
 async function refreshNowPlaying(checkPower = false) {
-  if (!_connectedHost) return;
+  if (!_connectedHost || _isTuning) return;
   try {
     const params = new URLSearchParams({ host: _connectedHost, port: _connectedPort });
     if (checkPower) params.set("checkPower", "1");
@@ -2970,10 +3026,15 @@ async function refreshNowPlaying(checkPower = false) {
       showConnectionErrorPopup(t("connLostTitle"), data.error);
       return;
     }
-    if (await checkStreamHealth()) return;
+    const streamHealth = await checkStreamHealth();
+    if (streamHealth === true || streamHealth === "waiting" || data.busy) return;
     if (data.powerState && data.powerState !== "unknown" && data.powerState !== _devicePowerState) {
       setDevicePowerUi(data.powerState);
-      if (data.powerState === "off" && !_watchingSid) {
+      if (data.powerState === "off") {
+        if (_watchingSid) {
+          await handleReceiverTurnedOff(t("receiverOffShort"));
+          return;
+        }
         renderStandbyOff();
         setPlayerMsg(t("receiverOffShort"), true);
       }
@@ -2994,7 +3055,7 @@ async function refreshNowPlaying(checkPower = false) {
     renderNowPlaying(enriched);
     if (changed) {
       renderWatchCurrentTvButton(enriched);
-      applyFilter();
+      syncSatSelectionForTvChange(enriched);
     }
   } catch (_) {}
 }
@@ -3052,7 +3113,7 @@ function getDisplayChannelNum(ch) {
   return ch.ServiceIndex ?? "";
 }
 
-function selectSat(id, { scroll = true } = {}) {
+function selectSat(id, { scroll = true, scrollTargetCh = null } = {}) {
   activeSat = id;
   document.getElementById("sat-select").value = id;
   applyFilter();
@@ -3062,7 +3123,8 @@ function selectSat(id, { scroll = true } = {}) {
   }
   if (scroll) {
     const list = document.getElementById("ch-list");
-    const playingCh = (_watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null)
+    const playingCh = scrollTargetCh
+      || (_watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null)
       || allChannels.find(c => c.Playing === 1);
     const shouldScrollToPlaying = Boolean(
       playingCh && (id === "__ALL__" || playingCh._satName === id)
@@ -3191,6 +3253,8 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null, opt
   const fromExternalSwitch = Boolean(opts?.fromExternalSwitch);
   const switchTv = Boolean(forceSwitchTv);
   const sameTp = _currentTpIndex != null && ch._tpIndex === _currentTpIndex;
+  const myTuneSeq = ++_tuneSeq;
+  _isTuning = true;
 
   document.querySelectorAll(`.ch-card[data-sid="${serviceId}"]`).forEach(el => el.classList.add("switching"));
   setPlayerMsg(fromExternalSwitch
@@ -3209,13 +3273,18 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null, opt
     });
     const result = await resp.json();
     if (!resp.ok) {
+      if (result.superseded) return;
       if (result.receiverOff) {
         await handleReceiverTurnedOff(t("receiverOffShort"));
         return;
       }
+      if (result.dishTimeout) {
+        setPlayerMsg(t("msgDishTimeout", { sat: result.satName || ch._satName || t("unknown") }), true);
+        return;
+      }
       const msg = t("msgPlayFailed", { err: result.error || t("connErrorTitle") });
       setPlayerMsg(msg, true);
-      if (isConnectionFailureError(result.error)) {
+      if (result.controlLost || (!result.keepConnected && isConnectionFailureError(result.error))) {
         showConnectionErrorPopup(t("connErrorTitle"), msg);
       }
       return;
@@ -3262,8 +3331,11 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null, opt
   } catch (e) {
     const msg = t("msgPlayFailed", { err: e.message });
     setPlayerMsg(msg, true);
-    showConnectionErrorPopup(t("connErrorTitle"), msg);
+    if (isConnectionFailureError(e.message)) {
+      showConnectionErrorPopup(t("connErrorTitle"), msg);
+    }
   } finally {
+    if (myTuneSeq === _tuneSeq) _isTuning = false;
     document.querySelectorAll(`.ch-card[data-sid="${serviceId}"]`).forEach(el => el.classList.remove("switching"));
   }
 }
@@ -3360,18 +3432,27 @@ function attachWebPlayer(streamUrl, ch, mode) {
     }
   });
 
-  // Watchdog: check stream health at 4.8s; if 0 RTP packets arrived while control works, receiver is off
-  _playWatchdog = setTimeout(async () => {
-    if (tsPlayer !== player) return;
-    if (await checkStreamHealth()) return;
-
-    if (tsPlayer !== player) return;
-    if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
-      if (videoEl.readyState < 2 || videoEl.videoWidth === 0) {
-        tryAutoFallback(ch, "No decoded video frames");
+  // Watchdog: check stream health at 4.8s; reschedule while motorized dish is still locking
+  const scheduleWatchdog = (delayMs = 4800) => {
+    if (_playWatchdog) clearTimeout(_playWatchdog);
+    _playWatchdog = setTimeout(async () => {
+      if (tsPlayer !== player) return;
+      const health = await checkStreamHealth();
+      if (health === true) return;
+      if (health === "waiting") {
+        scheduleWatchdog(2500);
+        return;
       }
-    }
-  }, 4800);
+
+      if (tsPlayer !== player) return;
+      if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
+        if (videoEl.readyState < 2 || videoEl.videoWidth === 0) {
+          tryAutoFallback(ch, "No decoded video frames");
+        }
+      }
+    }, delayMs);
+  };
+  scheduleWatchdog(4800);
 
   if (_streamHealthTimer) clearInterval(_streamHealthTimer);
   _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
@@ -3380,7 +3461,17 @@ function attachWebPlayer(streamUrl, ch, mode) {
 }
 
 async function tryAutoFallback(ch, reason) {
-  if (await checkStreamHealth()) return;
+  const health = await checkStreamHealth();
+  if (health === true) return;
+  if (health === "waiting") {
+    // Dish is still rotating and 0 TS bytes have arrived yet — reload player gently instead of falling back
+    setTimeout(() => {
+      if (_watchingSid === ch?.ServiceID && _watchingResult && (videoEl.readyState < 2 || videoEl.videoWidth === 0)) {
+        attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, _activeMode), ch, _activeMode);
+      }
+    }, 2500);
+    return;
+  }
 
   const sel = document.getElementById("stream-mode").value;
   if (sel === "auto" && capabilities.ffmpeg && _watchingResult) {
@@ -3542,6 +3633,8 @@ async function openInVlc() {
 }
 
 async function stopStream() {
+  if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
+  _lastExtSyncSid = null;
   _externalSwitchTargetSid = null;
   destroyWebPlayer();
   hideOsdImmediate();
@@ -3595,7 +3688,8 @@ function stopKeepalive() {
 // ── Connection Error Popup & Reset to Device Selection ────────────────────────
 function isConnectionFailureError(errMsg) {
   const s = String(errMsg || "");
-  return /not connected|no data|session closed|socket not connected|timed out|econnrefused|econnreset|ehostunreach|enetunreach|maximum connections|closed the connection/i.test(s);
+  if (/^RTSP |satellite switch timeout/i.test(s)) return false;
+  return /not connected|no data|session closed|socket not connected|econnrefused|econnreset|ehostunreach|enetunreach|maximum connections|closed the connection/i.test(s);
 }
 
 function showConnectionErrorPopup(title, message, mode = "reset") {
@@ -3624,6 +3718,8 @@ function showReceiverOffPopup() {
 }
 
 async function handleReceiverTurnedOff(shortMsg) {
+  if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
+  _lastExtSyncSid = null;
   _externalSwitchTargetSid = null;
   destroyWebPlayer();
   hideOsdImmediate();
@@ -3680,6 +3776,8 @@ function resetToDeviceSelection(
   _currentTpIndex = null;
   _watchingSid = null;
   _watchingResult = null;
+  if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
+  _lastExtSyncSid = null;
   _externalSwitchTargetSid = null;
   _selectedIdx = -1;
 

@@ -913,6 +913,13 @@ async function openPersistentSession(host, port, fetchCtx = null) {
   // Track unsolicited STB push frames (e.g. req=2001 fired when physical remote switches TV channel)
   let remoteSyncPending = false;
   sess.on("frame", (reqId) => {
+    if (reqId === 2009 && activeStream?.externalSwitch) {
+      const sw = activeStream.externalSwitch;
+      const extAt = Date.now() + 9000;
+      if (extAt > sw.readyAt) sw.readyAt = extAt;
+      sw.isSatChange = true;
+      return;
+    }
     if (reqId !== 2001 || _sessionBusy || !cache || remoteSyncPending) return;
     remoteSyncPending = true;
     setTimeout(async () => {
@@ -920,16 +927,13 @@ async function openPersistentSession(host, port, fetchCtx = null) {
         if (_sessionBusy || persistentSess !== sess || !sess.socket || sess.socket.destroyed) return;
         const tvCh = await syncCurrentPlayingFromStb(sess, { allowPageScan: false });
         if (tvCh && activeStream && tvCh._tpIndex !== activeStream.channel?._tpIndex) {
-          if (!activeStream.externalChannelChange) {
-            console.log(`  ↻ STB remote switched channel → ${tvCh.ServiceName} (${tvCh.ServiceID})`);
-          }
-          activeStream.externalChannelChange = { serviceId: tvCh.ServiceID, channel: tvCh };
+          await beginExternalSwitch(activeStream, tvCh);
         }
       } catch (_) {
       } finally {
         remoteSyncPending = false;
       }
-    }, 150);
+    }, 250);
   });
 
   persistentSess = sess;
@@ -976,11 +980,31 @@ function isStbStandby(stb) {
     if (/standby/.test(k)) {
       if (v === "1" || v === "true" || v === "on" || v === "yes" || v === "standby") return true;
     }
-    if (k === "powerstate" || k === "powerstatus" || k === "poweron" || k === "power" || k === "stbstatus") {
+    if (k === "powermode" || k === "powerstate" || k === "powerstatus" || k === "poweron" || k === "power" || k === "stbstatus") {
       if (v === "0" || v === "false" || v === "off" || v === "standby") return true;
     }
   }
   return false;
+}
+
+async function queryStbStatus(sess) {
+  let req14 = null;
+  let req15 = null;
+  try {
+    const r14 = await sess.queryQueued(14, buildReq(14), 2500);
+    req14 = Array.isArray(r14) ? r14[0] : r14;
+  } catch (_) { }
+  try {
+    const r15 = await sess.queryQueued(15, buildReq(15), 2500);
+    req15 = Array.isArray(r15) ? r15[0] : r15;
+  } catch (_) { }
+
+  const combined = { ...(req15 || {}), ...(req14 || {}) };
+  if (isStbStandby(combined)) return { state: "off", info: combined, explicit: true };
+  if (combined.PowerMode === 1 || String(combined.PowerMode) === "1") {
+    return { state: "on", info: combined, explicit: true };
+  }
+  return { state: "unknown", info: combined, explicit: false };
 }
 
 function setDevicePowerState(host, powerState) {
@@ -1140,23 +1164,61 @@ let activeStream = null;  // { rtspSess, udpSock, rtcpSock, setupUrl, clients, c
 // Reset to false inside stopStream(), set back to true inside startStream().
 let stbHasActiveRtsp = false;
 
-async function stopStream(sess) {
+async function teardownRtspOnly(stream) {
+  if (!stream || stream.rtspTornDown) return;
+  stream.rtspTornDown = true;
+  stbHasActiveRtsp = false;
+  const { rtspSess, udpSock, rtcpSock, setupUrl, clients, ffmpegProcs } = stream;
+  for (const res of clients) { try { res.end(); } catch (_) { } }
+  clients.clear();
+  for (const proc of ffmpegProcs || []) { try { proc.kill(); } catch (_) { } }
+  ffmpegProcs?.clear();
+  try { await rtspSess.teardown(setupUrl); } catch (_) { }
+  try { udpSock.close(); } catch (_) { }
+  try { rtcpSock?.close(); } catch (_) { }
+}
+
+async function beginExternalSwitch(stream, tvCh) {
+  if (!stream || !tvCh) return;
+  const isSatChange = Boolean(
+    tvCh._satIndex != null &&
+    stream.channel?._satIndex != null &&
+    tvCh._satIndex !== stream.channel._satIndex
+  );
+  const waitMs = isSatChange ? 18000 : 8000;
+  const prevTargetSid = stream.externalSwitch?.channel?.ServiceID;
+
+  if (!stream.externalSwitch || prevTargetSid !== tvCh.ServiceID) {
+    console.log(`  ↻ STB remote switched → ${tvCh.ServiceName} (${tvCh.ServiceID}, satChange=${isSatChange}); settling ${waitMs / 1000}s`);
+    stream.externalSwitch = {
+      channel: tvCh,
+      isSatChange,
+      waitMs,
+      readyAt: Date.now() + waitMs,
+    };
+  }
+  await teardownRtspOnly(stream);
+}
+
+async function stopStream(sess, { skip1012 = false } = {}) {
   stbHasActiveRtsp = false;   // mark before async ops so re-entrant calls don't double-teardown
   if (!activeStream) {
     // No local proxy running, but STB may still have an RTSP session open.
     // Send req=1012 and wait briefly for its ack so it doesn't race with req=1000.
-    if (sess) await sess.queryQueued(1012, buildStreamStop(), 2000).catch(() => { });
+    if (sess && !skip1012) await sess.queryQueued(1012, buildStreamStop(), 2000).catch(() => { });
     return;
   }
-  const { rtspSess, udpSock, rtcpSock, setupUrl, clients, ffmpegProcs } = activeStream;
+  const stream = activeStream;
   activeStream = null;
+  if (stream.rtspTornDown) return;
+  const { rtspSess, udpSock, rtcpSock, setupUrl, clients, ffmpegProcs } = stream;
   for (const res of clients) { try { res.end(); } catch (_) { } }
   clients.clear();
   for (const proc of ffmpegProcs || []) { try { proc.kill(); } catch (_) { } }
   ffmpegProcs?.clear();
   await Promise.allSettled([
     rtspSess.teardown(setupUrl),
-    sess ? sess.queryQueued(1012, buildStreamStop(), 2000) : Promise.resolve(),
+    (sess && !skip1012) ? sess.queryQueued(1012, buildStreamStop(), 2000) : Promise.resolve(),
   ]);
   try { udpSock.close(); } catch (_) { }
   try { rtcpSock?.close(); } catch (_) { }
@@ -1188,20 +1250,27 @@ function bindUdp(sock, port) {
  *     15 s only if 2001 hasn't arrived yet.  Most same-satellite TP switches
  *     lock in < 3 s.
  */
+let _activeSwitchId = 0;
+
 async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIndex, sendChannelChange, fromExternalSwitch = false }) {
+  const switchId = ++_activeSwitchId;
   const rtspUrl = buildRtspUrl(host, ch);
   const tvServiceIdAtStart = cache?.channels?.find(c => c.Playing === 1)?.ServiceID ?? ch.ServiceID ?? null;
 
-  // ── Tear down previous stream (TEARDOWN + req=1012 in parallel) ──
-  if (activeStream || stbHasActiveRtsp) await stopStream(sess);
+  // ── Tear down previous stream (skip req=1012 if STB remote already tuned itself) ──
+  if (activeStream || stbHasActiveRtsp) await stopStream(sess, { skip1012: Boolean(fromExternalSwitch) });
 
-  // ── Pre-connect RTSP socket ──────────────────────────────────────
+  // ── Pre-connect RTSP socket only when no slow motorized dish move is needed ──
+  // During cross-satellite dish rotation, a pre-opened TCP:554 socket sits idle
+  // for 15-40s and gets closed by the STB ("RTSP SETUP -> connection closed").
   let earlyRtsp = null;
-  const earlyRtspPromise = (async () => {
-    const r = new RtspSession(host);
-    await r.connect();
-    earlyRtsp = r;
-  })().catch(() => { earlyRtsp = null; });
+  const earlyRtspPromise = !needsSatSwitch
+    ? (async () => {
+      const r = new RtspSession(host);
+      await r.connect();
+      earlyRtsp = r;
+    })().catch(() => { earlyRtsp = null; })
+    : Promise.resolve();
 
   // Hold the busy flag for satellite switch + tune + RTSP setup so the 3s
   // keepalive timer doesn't interleave req=26 mid-sequence.
@@ -1209,14 +1278,28 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
   let rtspSess = null;
   const udpSock = dgram.createSocket("udp4");
   const rtcpSock = dgram.createSocket("udp4");
+  let got2009Any = false;
 
   try {
+    // Fast pre-check: if STB explicitly reports PowerMode=0 / Standby, fail immediately without waiting on dish/RTSP
+    try {
+      const preStatus = await queryStbStatus(sess);
+      if (preStatus.state === "off") {
+        setDevicePowerState(host, "off");
+        const offErr = new Error("Receiver is turned off (standby)");
+        offErr.receiverOff = true;
+        throw offErr;
+      }
+    } catch (preErr) {
+      if (preErr.receiverOff) throw preErr;
+    }
+
     // ── Satellite switch ─────────────────────────────────────────────
     if (needsSatSwitch) {
       const SAT_TIMEOUT_MS = 120000;
+      sendSSE(sseClients, "sat-switching", { satIndex: newSatIndex, satName: ch._satName || "", timeoutMs: SAT_TIMEOUT_MS });
       await sess.queryQueued(1060, buildSatSwitch(newSatIndex), SAT_TIMEOUT_MS);
 
-      sendSSE(sseClients, "sat-switching", { satIndex: newSatIndex, timeoutMs: SAT_TIMEOUT_MS });
       await new Promise((resolve, reject) => {
         let got2009 = false;
         const start = Date.now();
@@ -1229,22 +1312,34 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
         };
         const timer = setTimeout(() => {
           cleanup();
-          reject(new Error(`Satellite switch timeout after ${SAT_TIMEOUT_MS / 1000}s`));
+          const err = new Error(`Satellite switch timeout after ${SAT_TIMEOUT_MS / 1000}s`);
+          err.dishTimeout = true;
+          reject(err);
         }, SAT_TIMEOUT_MS);
         const onClose = () => {
           cleanup();
-          reject(new Error("Session closed during satellite switch"));
+          const err = new Error("Session closed during satellite switch");
+          err.controlLost = true;
+          reject(err);
         };
         const ticker = setInterval(() => {
+          if (switchId !== _activeSwitchId) {
+            cleanup();
+            const err = new Error("Channel switch superseded");
+            err.superseded = true;
+            reject(err);
+            return;
+          }
           const elapsed = Date.now() - start;
           sendSSE(sseClients, "sat-progress", {
             elapsed, timeoutMs: SAT_TIMEOUT_MS, got2009,
-            message: got2009 ? "Dish moving, waiting for signal lock…" : "Waiting for dish to start…",
+            message: got2009 ? "Dish moving, waiting for signal lock…" : "Rotating dish, waiting for signal lock…",
           });
         }, 1000);
         const onFrame = (id) => {
           if (id === 2009) {
             got2009 = true;
+            got2009Any = true;
             sendSSE(sseClients, "sat-progress", { elapsed: Date.now() - start, timeoutMs: SAT_TIMEOUT_MS, got2009: true, message: "Dish moving…" });
           }
           if (id === 2001) {
@@ -1258,30 +1353,62 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
       });
     }
 
+    if (switchId !== _activeSwitchId) {
+      const err = new Error("Channel switch superseded");
+      err.superseded = true;
+      throw err;
+    }
+
     // ── Tell STB to switch TV service (req=1000) only when requested / tuning ──
-    // On the same transponder, omitting req=1000 lets VLC stream this channel
-    // independently while the TV keeps playing its current channel (just like gm-screen).
     if (sendChannelChange) {
-      await sess.queryQueued(1000, buildChannelChange(ch.ServiceID), 10000);
+      await sess.queryQueued(1000, buildChannelChange(ch.ServiceID), needsSatSwitch ? 60000 : 15000);
     }
 
     if (needsTune) {
-      // Cross-transponder: wait for async req=2001 lock push (up to 8 s).
+      // Cross-transponder: wait for async req=2001 lock push (8s normal, extended up to 90s if dish is still moving)
       await new Promise((resolve) => {
+        const start = Date.now();
+        let maxWait = needsSatSwitch ? 20000 : 8000;
+        let lockTicker = null;
         const cleanup = () => {
           clearTimeout(timer);
+          if (lockTicker) clearInterval(lockTicker);
           sess.removeListener("frame", onFrame);
           sess.removeListener("close", cleanup);
         };
-        const timer = setTimeout(() => { cleanup(); resolve(); }, 8000);
+        let timer = setTimeout(() => { cleanup(); resolve(); }, maxWait);
         const onFrame = (id) => {
-          if (id === 2001) { cleanup(); resolve(); }
+          if (id === 2009) {
+            got2009Any = true;
+            // Dish is actively moving: extend lock wait up to 90s total from start
+            const remaining = Math.max(5000, 90000 - (Date.now() - start));
+            clearTimeout(timer);
+            timer = setTimeout(() => { cleanup(); resolve(); }, remaining);
+            if (!lockTicker) {
+              lockTicker = setInterval(() => {
+                sendSSE(sseClients, "sat-progress", {
+                  elapsed: Date.now() - start, timeoutMs: 90000, got2009: true, message: "Dish moving…",
+                });
+              }, 1000);
+            }
+          }
+          if (id === 2001) {
+            if (got2009Any) sendSSE(sseClients, "sat-locked", { elapsed: Date.now() - start });
+            cleanup();
+            resolve();
+          }
         };
         sess.on("frame", onFrame);
         sess.once("close", cleanup);
       });
       // Confirm current service (req=3) — fire-and-forget
       sess.send(buildGetCurrentServiceId()).catch(() => { });
+    }
+
+    if (switchId !== _activeSwitchId) {
+      const err = new Error("Channel switch superseded");
+      err.superseded = true;
+      throw err;
     }
 
     // ── UDP receive sockets ───────────────────────────────────────────
@@ -1296,26 +1423,41 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
 
     // ── RTSP SETUP → PLAY ───────────────────────────────────────────
     await earlyRtspPromise;
-    rtspSess = earlyRtsp ?? new RtspSession(host);
-    if (!earlyRtsp) await rtspSess.connect();
+    rtspSess = (earlyRtsp?.socket && !earlyRtsp.socket.destroyed) ? earlyRtsp : new RtspSession(host);
+    if (!rtspSess.socket || rtspSess.socket.destroyed) await rtspSess.connect();
 
-    // Short pause only for cross-transponder switches so the STB RF front-end
-    // can settle after the tune command before we hit it with RTSP SETUP.
-    if (needsTune) await new Promise(r => setTimeout(r, 200));
+    // Short pause after a tune or external-switch req=1000 refresh so the STB
+    // TV pipeline & RF front-end settle before we hit it with RTSP SETUP.
+    if (needsTune || (sendChannelChange && fromExternalSwitch)) {
+      await new Promise(r => setTimeout(r, needsSatSwitch ? 450 : (fromExternalSwitch ? 400 : 200)));
+    }
 
     let setupResp;
-    try {
-      setupResp = await rtspSess.setup(rtspUrl);
-    } catch (setupErr) {
-      // After an external remote channel change (or cross-TP tune), STB tuner/feng may need ~1s to settle
-      if ((fromExternalSwitch || needsTune) && /RTSP SETUP/i.test(setupErr.message)) {
+    const maxRetries = needsSatSwitch ? 5 : ((needsTune || fromExternalSwitch) ? 2 : 0);
+    for (let attempt = 0; ; attempt++) {
+      try {
+        setupResp = await rtspSess.setup(rtspUrl);
+        break;
+      } catch (setupErr) {
+        if (switchId !== _activeSwitchId) {
+          const err = new Error("Channel switch superseded");
+          err.superseded = true;
+          throw err;
+        }
+        if (attempt >= maxRetries || !/RTSP /i.test(setupErr.message)) {
+          throw setupErr;
+        }
         try { rtspSess.socket?.destroy(); } catch (_) { }
-        await new Promise(r => setTimeout(r, 900));
+        const waitMs = 1200 + attempt * 1000;
+        if (needsSatSwitch) {
+          sendSSE(sseClients, "sat-progress", {
+            elapsed: waitMs, timeoutMs: 30000, got2009: got2009Any,
+            message: "Waiting for satellite signal lock…",
+          });
+        }
+        await new Promise(r => setTimeout(r, waitMs));
         rtspSess = new RtspSession(host);
         await rtspSess.connect();
-        setupResp = await rtspSess.setup(rtspUrl);
-      } else {
-        throw setupErr;
       }
     }
     const streamID = setupResp.headers["com.ses.streamid"] ?? "1";
@@ -1328,18 +1470,33 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     try { udpSock.close(); } catch (_) { }
     try { rtcpSock.close(); } catch (_) { }
     try { rtspSess?.socket?.destroy(); } catch (_) { }
-    // If RTSP failed while the TCP control session is still alive, verify whether STB is in standby
+    if (e.superseded || e.dishTimeout || e.controlLost) throw e;
+
+    // Distinguish dish/signal timeout vs actual receiver standby
+    if (/Timeout req=(1000|1060)/i.test(e.message) && (needsSatSwitch || got2009Any)) {
+      e.dishTimeout = true;
+      throw e;
+    }
+
     if (/RTSP /i.test(e.message) && sess?.socket && !sess.socket.destroyed) {
       try {
-        await sess.queryQueued(26, buildKeepAlive(), 2000);
-        let switchedAway = false;
-        try {
-          const tvNow = await syncCurrentPlayingFromStb(sess, { allowPageScan: false });
-          if (tvNow && tvNow._tpIndex !== ch._tpIndex) switchedAway = true;
-        } catch (_) { }
-        if (!switchedAway && !fromExternalSwitch) {
+        const stbStatus = await queryStbStatus(sess);
+        if (stbStatus.state === "off") {
           setDevicePowerState(host, "off");
           e.receiverOff = true;
+        } else if (needsSatSwitch || got2009Any) {
+          e.dishTimeout = true;
+        } else {
+          await sess.queryQueued(26, buildKeepAlive(), 2000);
+          let switchedAway = false;
+          try {
+            const tvNow = await syncCurrentPlayingFromStb(sess, { allowPageScan: false });
+            if (tvNow && tvNow._tpIndex !== ch._tpIndex) switchedAway = true;
+          } catch (_) { }
+          if (!switchedAway && !fromExternalSwitch && stbStatus.state !== "on") {
+            setDevicePowerState(host, "off");
+            e.receiverOff = true;
+          }
         }
       } catch (_) { }
     }
@@ -1359,6 +1516,9 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     ffmpegProcs,
     channel: ch,
     host,
+    needsSatSwitch: Boolean(needsSatSwitch),
+    needsTune: Boolean(needsTune),
+    got2009: got2009Any,
     tvServiceIdAtStart,
     externalChannelChange: null,
     rtspClosed: false,
@@ -1412,12 +1572,19 @@ async function fetchAll(host, port, onProgress, fetchCtx = null) {
     checkCancelled();
     const stbRaw = await sess.queryQueued(15, buildReq(15));
     checkCancelled();
+    let stb14Obj = {};
+    try {
+      const stb14Raw = await sess.queryQueued(14, buildReq(14), 2500);
+      stb14Obj = (Array.isArray(stb14Raw) ? stb14Raw[0] : stb14Raw) || {};
+    } catch (_) { }
+    checkCancelled();
     const favRaw = await sess.queryQueued(12, buildReq(12));
     checkCancelled();
 
     const satellites = Array.isArray(satRaw) ? satRaw : [satRaw];
     const transponders = Array.isArray(tpRaw) ? tpRaw : [tpRaw];
-    const stb = Array.isArray(stbRaw) ? stbRaw[0] : stbRaw;
+    const stbBase = Array.isArray(stbRaw) ? stbRaw[0] : stbRaw;
+    const stb = { ...(stbBase || {}), ...stb14Obj };
     const fav = Array.isArray(favRaw) ? favRaw[0] : favRaw;
 
     const total = stb.ChannelNum ?? 0;
@@ -1663,30 +1830,27 @@ const server = http.createServer((req, res) => {
 
     (async () => {
       try {
-        if (_sessionBusy) {
-          // Session is owned by fetch or channel-switch — return cached value
-          const playing = cache.channels.find(c => c.Playing === 1) ?? null;
-          return respond(res, 200, { playing, live: false, busy: true, powerState: cache.powerState || "unknown" });
+        if (_sessionBusy || activeStream?.externalSwitch) {
+          // Session is owned by fetch, channel-switch, or external remote settle wait — return cached value
+          const playing = activeStream?.externalSwitch?.channel || cache.channels.find(c => c.Playing === 1) || null;
+          return respond(res, 200, { playing, live: false, busy: true, powerState: activeStream?.externalSwitch ? "on" : (cache.powerState || "unknown") });
         }
         const sess = await getSession();
         _npPollCount++;
 
         let powerState = cache.powerState || "on";
-        if (checkPower || powerState === "off" || (_npPollCount % 3 === 0)) {
-          try {
-            const stbRaw = await sess.queryQueued(15, buildReq(15), 5000);
-            const stbObj = Array.isArray(stbRaw) ? stbRaw[0] : stbRaw;
-            if (stbObj && typeof stbObj === "object") {
-              cache.stb = stbObj;
-              if (isStbStandby(stbObj)) {
-                powerState = "off";
-              } else if (checkPower || activeStream?.rtpPacketCount > 0) {
-                powerState = "on";
-              }
+        try {
+          const stbStatus = await queryStbStatus(sess);
+          if (stbStatus.info && Object.keys(stbStatus.info).length) {
+            cache.stb = { ...(cache.stb || {}), ...stbStatus.info };
+            if (stbStatus.state === "off") {
+              powerState = "off";
+            } else if (stbStatus.state === "on" || checkPower || activeStream?.rtpPacketCount > 0) {
+              powerState = "on";
             }
-          } catch (_) { }
-        }
-        if (activeStream && activeStream.rtpPacketCount > 0) {
+          }
+        } catch (_) { }
+        if (activeStream && activeStream.rtpPacketCount > 0 && powerState !== "off") {
           powerState = "on";
         }
         setDevicePowerState(host, powerState);
@@ -1750,7 +1914,7 @@ const server = http.createServer((req, res) => {
         const needsSatSwitch = needsTune &&
           currentlyPlaying != null &&
           currentlyPlaying._satIndex !== ch._satIndex;
-        const sendChannelChange = fromExternalSwitch ? false : Boolean(switchTv || needsTune);
+        const sendChannelChange = fromExternalSwitch ? true : Boolean(switchTv || needsTune);
 
         const { streamUrl, rtspUrl } = await startStream(
           host, ch, sess, {
@@ -1774,10 +1938,17 @@ const server = http.createServer((req, res) => {
           streamUrl,
         });
       } catch (err) {
+        if (err.superseded) {
+          return respond(res, 409, { error: err.message, superseded: true, keepConnected: true });
+        }
+        if (err.dishTimeout) {
+          return respond(res, 504, { error: err.message, dishTimeout: true, keepConnected: true, satName: ch._satName || "" });
+        }
         if (err.receiverOff) {
           return respond(res, 503, { error: err.message, receiverOff: true, powerState: "off" });
         }
-        return respond(res, 500, { error: err.message });
+        const controlLost = Boolean(err.controlLost || /not connected to any receiver|session closed/i.test(err.message));
+        return respond(res, 500, { error: err.message, controlLost, keepConnected: !controlLost });
       }
     });
     return;
@@ -1983,9 +2154,50 @@ const server = http.createServer((req, res) => {
       const rtpPackets = activeStream.rtpPacketCount;
       const lastRtpAgoMs = activeStream.lastRtpAt ? (Date.now() - activeStream.lastRtpAt) : null;
       let receiverOff = cache?.powerState === "off";
-      let extChange = activeStream.externalChannelChange;
 
-      if (extChange) {
+      if (activeStream.externalSwitch) {
+        const sw = activeStream.externalSwitch;
+        const remainingWaitMs = Math.max(0, sw.readyAt - Date.now());
+        if (remainingWaitMs > 0) {
+          return respond(res, 200, {
+            active: true,
+            rtpPackets,
+            elapsedMs,
+            lastRtpAgoMs,
+            receiverOff: false,
+            powerState: "on",
+            externalChannelChangePending: true,
+            externalChannelChange: false,
+            remainingWaitMs,
+            isSatChange: sw.isSatChange,
+            newServiceId: sw.channel.ServiceID,
+            newChannel: sw.channel,
+          });
+        }
+        // Only query req=3 once settle wait has completed (keeps STB quiet while dish/tuner locks)
+        if (!_sessionBusy && persistentSess && persistentSess.socket && !persistentSess.socket.destroyed) {
+          try {
+            const latestTv = await syncCurrentPlayingFromStb(persistentSess, { allowPageScan: false });
+            if (latestTv && latestTv.ServiceID !== activeStream.externalSwitch.channel.ServiceID) {
+              await beginExternalSwitch(activeStream, latestTv);
+              const updatedSw = activeStream.externalSwitch;
+              return respond(res, 200, {
+                active: true,
+                rtpPackets,
+                elapsedMs,
+                lastRtpAgoMs,
+                receiverOff: false,
+                powerState: "on",
+                externalChannelChangePending: true,
+                externalChannelChange: false,
+                remainingWaitMs: Math.max(0, updatedSw.readyAt - Date.now()),
+                isSatChange: updatedSw.isSatChange,
+                newServiceId: updatedSw.channel.ServiceID,
+                newChannel: updatedSw.channel,
+              });
+            }
+          } catch (_) { }
+        }
         return respond(res, 200, {
           active: true,
           rtpPackets,
@@ -1993,9 +2205,10 @@ const server = http.createServer((req, res) => {
           lastRtpAgoMs,
           receiverOff: false,
           powerState: "on",
+          externalChannelChangePending: false,
           externalChannelChange: true,
-          newServiceId: extChange.serviceId,
-          newChannel: extChange.channel,
+          newServiceId: sw.channel.ServiceID,
+          newChannel: sw.channel,
         });
       }
 
@@ -2003,7 +2216,39 @@ const server = http.createServer((req, res) => {
         (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 2500) ||
         (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1000));
 
-      if (stalled && persistentSess && persistentSess.socket && !persistentSess.socket.destroyed && !_sessionBusy) {
+      const satName = activeStream.channel?._satName || "";
+      const isDishSwitch = Boolean(activeStream.needsSatSwitch || activeStream.got2009);
+      const tuningGraceMs = isDishSwitch ? 60000 : (activeStream.needsTune ? 10000 : 3800);
+
+      if (rtpPackets === 0 && elapsedMs < tuningGraceMs) {
+        // Still waiting for motorized dish / tuner lock — check req=14 PowerMode only if explicit standby
+        let explicitOff = false;
+        if (elapsedMs >= 3500 && persistentSess && persistentSess.socket && !persistentSess.socket.destroyed && !_sessionBusy) {
+          try {
+            const stbStatus = await queryStbStatus(persistentSess);
+            if (stbStatus.state === "off") explicitOff = true;
+          } catch (_) { }
+        }
+        if (explicitOff) {
+          receiverOff = true;
+          setDevicePowerState(activeStream.host, "off");
+        } else {
+          return respond(res, 200, {
+            active: true,
+            rtpPackets,
+            elapsedMs,
+            lastRtpAgoMs,
+            receiverOff: false,
+            waitingForSignal: true,
+            tuningDish: isDishSwitch,
+            satName,
+            externalChannelChange: false,
+            powerState: "on",
+          });
+        }
+      }
+
+      if (!receiverOff && stalled && persistentSess && persistentSess.socket && !persistentSess.socket.destroyed && !_sessionBusy) {
         try {
           // Check req=3 first: if physical remote switched TV to another transponder, RTP stops without STB turning off
           const tvCh = await syncCurrentPlayingFromStb(persistentSess, { allowPageScan: false });
@@ -2012,8 +2257,9 @@ const server = http.createServer((req, res) => {
             (tvCh._tpIndex !== activeStream.channel?._tpIndex ||
               (activeStream.tvServiceIdAtStart && tvCh.ServiceID !== activeStream.tvServiceIdAtStart && lastRtpAgoMs >= 2500))
           ) {
-            extChange = { serviceId: tvCh.ServiceID, channel: tvCh };
-            activeStream.externalChannelChange = extChange;
+            await beginExternalSwitch(activeStream, tvCh);
+            const sw = activeStream.externalSwitch;
+            const remainingWaitMs = Math.max(0, sw.readyAt - Date.now());
             setDevicePowerState(activeStream.host, "on");
             return respond(res, 200, {
               active: true,
@@ -2022,16 +2268,38 @@ const server = http.createServer((req, res) => {
               lastRtpAgoMs,
               receiverOff: false,
               powerState: "on",
-              externalChannelChange: true,
-              newServiceId: extChange.serviceId,
-              newChannel: extChange.channel,
+              externalChannelChangePending: remainingWaitMs > 0,
+              externalChannelChange: remainingWaitMs === 0,
+              remainingWaitMs,
+              isSatChange: sw.isSatChange,
+              newServiceId: sw.channel.ServiceID,
+              newChannel: sw.channel,
             });
           }
 
-          // Otherwise verify receiver isn't turned off / standby
-          await persistentSess.queryQueued(26, buildKeepAlive(), 2000);
-          receiverOff = true;
-          setDevicePowerState(activeStream.host, "off");
+          // Query req=14 (PowerMode) + req=15 (StbStatus) before assuming standby
+          const stbStatus = await queryStbStatus(persistentSess);
+          if (stbStatus.state === "off") {
+            receiverOff = true;
+            setDevicePowerState(activeStream.host, "off");
+          } else if (isDishSwitch) {
+            setDevicePowerState(activeStream.host, "on");
+            return respond(res, 200, {
+              active: true,
+              rtpPackets,
+              elapsedMs,
+              lastRtpAgoMs,
+              receiverOff: false,
+              dishTimeout: true,
+              satName,
+              externalChannelChange: false,
+              powerState: "on",
+            });
+          } else if (!stbStatus.explicit) {
+            await persistentSess.queryQueued(26, buildKeepAlive(), 2000);
+            receiverOff = true;
+            setDevicePowerState(activeStream.host, "off");
+          }
         } catch (_) { }
       }
 
@@ -2041,6 +2309,10 @@ const server = http.createServer((req, res) => {
         elapsedMs,
         lastRtpAgoMs,
         receiverOff,
+        waitingForSignal: false,
+        tuningDish: false,
+        dishTimeout: false,
+        satName,
         externalChannelChange: false,
         powerState: receiverOff ? "off" : (rtpPackets > 0 ? "on" : (cache?.powerState || "unknown")),
       });
@@ -2202,6 +2474,7 @@ let _rtspKaTimer = null;
 
 function startServer({ port = HTTP_PORT, host = "127.0.0.1", settingsPath = null } = {}) {
   _customSettingsPath = settingsPath || null;
+  server.requestTimeout = 0; // Allow long motorized-dish switches without HTTP timeout
   return new Promise((resolve, reject) => {
     startDiscoveryListener();
     const onError = (err) => reject(err);
