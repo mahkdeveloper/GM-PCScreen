@@ -2218,7 +2218,45 @@ const server = http.createServer((req, res) => {
 
       const satName = activeStream.channel?._satName || "";
       const isDishSwitch = Boolean(activeStream.needsSatSwitch || activeStream.got2009);
-      const tuningGraceMs = isDishSwitch ? 60000 : (activeStream.needsTune ? 10000 : 3800);
+      const tuningGraceMs = isDishSwitch ? 45000 : (activeStream.needsTune ? 8500 : 4500);
+      let weakSignal = Boolean(activeStream.weakSignal);
+      const dishTimeoutLatched = Boolean(activeStream.dishTimeout);
+
+      if (dishTimeoutLatched) {
+        return respond(res, 200, {
+          active: true,
+          rtpPackets,
+          elapsedMs,
+          lastRtpAgoMs,
+          receiverOff: false,
+          weakSignal: false,
+          waitingForSignal: false,
+          tuningDish: false,
+          dishTimeout: true,
+          satName,
+          channelName: activeStream.channel?.ServiceName || "",
+          externalChannelChange: false,
+          powerState: "on",
+        });
+      }
+
+      if (weakSignal) {
+        return respond(res, 200, {
+          active: true,
+          rtpPackets,
+          elapsedMs,
+          lastRtpAgoMs,
+          receiverOff: false,
+          weakSignal: true,
+          channelName: activeStream.channel?.ServiceName || "",
+          waitingForSignal: false,
+          tuningDish: false,
+          dishTimeout: false,
+          satName,
+          externalChannelChange: false,
+          powerState: "on",
+        });
+      }
 
       if (rtpPackets === 0 && elapsedMs < tuningGraceMs) {
         // Still waiting for motorized dish / tuner lock — check req=14 PowerMode only if explicit standby
@@ -2241,6 +2279,7 @@ const server = http.createServer((req, res) => {
             receiverOff: false,
             waitingForSignal: true,
             tuningDish: isDishSwitch,
+            tuningGraceSecs: Math.round(tuningGraceMs / 1000),
             satName,
             externalChannelChange: false,
             powerState: "on",
@@ -2282,7 +2321,8 @@ const server = http.createServer((req, res) => {
           if (stbStatus.state === "off") {
             receiverOff = true;
             setDevicePowerState(activeStream.host, "off");
-          } else if (isDishSwitch) {
+          } else if (isDishSwitch && rtpPackets === 0) {
+            activeStream.dishTimeout = true;
             setDevicePowerState(activeStream.host, "on");
             return respond(res, 200, {
               active: true,
@@ -2290,11 +2330,21 @@ const server = http.createServer((req, res) => {
               elapsedMs,
               lastRtpAgoMs,
               receiverOff: false,
+              weakSignal: false,
               dishTimeout: true,
               satName,
+              channelName: activeStream.channel?.ServiceName || "",
               externalChannelChange: false,
               powerState: "on",
             });
+          } else if (
+            stbStatus.state === "on" &&
+            ((rtpPackets === 0 && elapsedMs >= tuningGraceMs) ||
+              (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 6000))
+          ) {
+            weakSignal = true;
+            activeStream.weakSignal = true;
+            setDevicePowerState(activeStream.host, "on");
           } else if (!stbStatus.explicit) {
             await persistentSess.queryQueued(26, buildKeepAlive(), 2000);
             receiverOff = true;
@@ -2309,12 +2359,14 @@ const server = http.createServer((req, res) => {
         elapsedMs,
         lastRtpAgoMs,
         receiverOff,
+        weakSignal,
+        channelName: activeStream.channel?.ServiceName || "",
         waitingForSignal: false,
         tuningDish: false,
         dishTimeout: false,
         satName,
         externalChannelChange: false,
-        powerState: receiverOff ? "off" : (rtpPackets > 0 ? "on" : (cache?.powerState || "unknown")),
+        powerState: receiverOff ? "off" : (rtpPackets > 0 || weakSignal ? "on" : (cache?.powerState || "unknown")),
       });
     })();
     return;

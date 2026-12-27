@@ -166,7 +166,13 @@
     "rcuVol": "VOL",
     "rcuCh": "CAN",
     "rcuRec": "Grab.",
-    "unknown": "Desconocido"
+    "unknown": "Desconocido",
+    "weakSignalTitle": "Señal débil o sin señal",
+    "weakSignalSub": "{name} tiene señal débil o está sin señal en el receptor en este momento. Revisa la antena o elige otro canal.",
+    "msgWeakSignal": "Señal débil o sin señal en {name}",
+    "retryChannelBtn": "Reintentar canal",
+    "dishTimeoutTitle": "Sin señal o fallo al girar la antena",
+    "dishTimeoutSub": "No se pudo recibir {name} en {sat}. El motor de la parabólica no logró fijar el satélite o este canal tiene señal débil o nula."
   },
   "stbKeys": {
     "ProductName": "Nombre del producto",

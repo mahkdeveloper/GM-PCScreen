@@ -166,7 +166,13 @@
     "rcuVol": "VOL",
     "rcuCh": "CH",
     "rcuRec": "Rec",
-    "unknown": "Unknown"
+    "unknown": "Unknown",
+    "weakSignalTitle": "Weak or No Signal",
+    "weakSignalSub": "{name} has weak or no signal on the receiver right now. Check the dish or choose another channel.",
+    "msgWeakSignal": "Weak or no signal on {name}",
+    "retryChannelBtn": "Retry Channel",
+    "dishTimeoutTitle": "No Signal / Dish Lock Timeout",
+    "dishTimeoutSub": "Could not receive {name} on {sat}. Either motorized dish rotation failed to lock, or this channel has weak or no signal."
   },
   "stbKeys": {
     "ProductName": "Product Name",

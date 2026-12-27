@@ -2215,6 +2215,7 @@ const ICONS = {
   pauseBtn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>`,
   tvSmall: `<svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="14" rx="2"/><polyline points="17 2 12 7 7 2"/></svg>`,
   powerOff: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>`,
+  weakSignal: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 2l20 20"/><path d="M16.72 11.06A10.94 10.94 0 0 1 19 12.55"/><path d="M5 12.55a10.94 10.94 0 0 1 5.17-2.39"/><path d="M10.71 5.05A16 16 0 0 1 22.58 9"/><path d="M1.42 9a15.91 15.91 0 0 1 4.7-2.88"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>`,
 };
 
 function setMuteIcon(muted) {
@@ -2280,7 +2281,9 @@ let _i18nStrings     = {};
 let _enStbKeys       = {};
 let _i18nStbKeys     = {};
 let _isScanning      = false;
-let _lastStandbyMode = "searching"; // searching | noDevice | select | loading | ready | cancelled | stopped
+let _lastStandbyMode = "searching"; // searching | noDevice | select | loading | ready | cancelled | stopped | off | weakSignal | dishTimeout
+let _weakSignalChannel = null;
+let _dishTimeoutSat = "";
 
 function t(key, vars = null, fallback = null) {
   let str = _i18nStrings[key] ?? _enStrings[key] ?? fallback ?? key;
@@ -2448,6 +2451,10 @@ function applyTranslations() {
   } else if (!_watchingSid && _connectedHost) {
     if (_devicePowerState === "off") {
       renderStandbyOff();
+    } else if (_lastStandbyMode === "weakSignal") {
+      renderWeakSignalOverlay(_weakSignalChannel);
+    } else if (_lastStandbyMode === "dishTimeout") {
+      renderDishTimeoutOverlay(_dishTimeoutSat, _weakSignalChannel);
     } else {
       const playing = allChannels.find(c => c.Playing === 1);
       if (_lastStandbyMode === "stopped") {
@@ -2884,6 +2891,28 @@ function renderStandbyOff() {
     <button class="btn-pill primary" id="btn-check-power" onclick="checkReceiverPower()">${esc(t("checkReceiverBtn"))}</button>`;
 }
 
+function renderSignalLostOverlay(mode, titleText, subText, ch) {
+  _lastStandbyMode = mode;
+  document.getElementById("tv-standby").classList.remove("hidden");
+  setStandbyIcon("weakSignal", true);
+  document.getElementById("standby-title").textContent = titleText;
+  document.getElementById("standby-sub").textContent = subText;
+  document.getElementById("standby-devices").innerHTML = ch?.ServiceID
+    ? `<button class="btn-pill primary" onclick="watchChannel('${esc(ch.ServiceID)}')">${ICONS.play}<span>${esc(t("retryChannelBtn"))}</span></button>`
+    : "";
+}
+
+function renderWeakSignalOverlay(ch) {
+  const name = ch?.ServiceName || t("unknown");
+  renderSignalLostOverlay("weakSignal", t("weakSignalTitle"), t("weakSignalSub", { name }), ch);
+}
+
+function renderDishTimeoutOverlay(satName, ch) {
+  const name = ch?.ServiceName || t("unknown");
+  const sat = satName || ch?._satName || t("unknown");
+  renderSignalLostOverlay("dishTimeout", t("dishTimeoutTitle"), t("dishTimeoutSub", { name, sat }), ch);
+}
+
 function setDevicePowerUi(state) {
   _devicePowerState = state;
   const dev = discoveredList.find(d => d.host === _connectedHost);
@@ -2953,12 +2982,16 @@ async function checkStreamHealth() {
     }
     if (st.waitingForSignal || st.tuningDish) {
       if (st.tuningDish) {
-        setPlayerMsg(t("msgDishMoving", { msg: t("msgDishRotating", { secs: 60 }), secs: Math.round((st.elapsedMs || 0) / 1000) }));
+        setPlayerMsg(t("msgDishMoving", { msg: t("msgDishRotating", { secs: st.tuningGraceSecs || 45 }), secs: Math.round((st.elapsedMs || 0) / 1000) }));
       }
       return "waiting";
     }
     if (st.dishTimeout) {
-      setPlayerMsg(t("msgDishTimeout", { sat: st.satName || t("unknown") }), true);
+      await handleDishTimeout(st.satName, st.channelName);
+      return true;
+    }
+    if (st.weakSignal) {
+      await handleWeakSignal(st.channelName);
       return true;
     }
     if (st.receiverOff && ((st.rtpPackets === 0 && st.elapsedMs >= 4200) || (st.lastRtpAgoMs !== null && st.lastRtpAgoMs >= 5000))) {
@@ -3255,6 +3288,9 @@ async function watchChannel(serviceId, forceSwitchTv = null, listIdx = null, opt
   const sameTp = _currentTpIndex != null && ch._tpIndex === _currentTpIndex;
   const myTuneSeq = ++_tuneSeq;
   _isTuning = true;
+  _weakSignalChannel = null;
+  _dishTimeoutSat = "";
+  document.getElementById("tv-standby").classList.add("hidden");
 
   document.querySelectorAll(`.ch-card[data-sid="${serviceId}"]`).forEach(el => el.classList.add("switching"));
   setPlayerMsg(fromExternalSwitch
@@ -3742,6 +3778,50 @@ async function handleReceiverTurnedOff(shortMsg) {
   applyFilter();
   setPlayerMsg(shortMsg || t("receiverOffShort"), true);
   showReceiverOffPopup();
+}
+
+async function teardownSignalFailedPlayback(channelName) {
+  if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
+  _lastExtSyncSid = null;
+  _externalSwitchTargetSid = null;
+  const failedSid = _watchingSid;
+  const failedCh = allChannels.find(c => c.ServiceID === failedSid) ||
+    (channelName || failedSid ? { ServiceID: failedSid, ServiceName: channelName || t("unknown") } : null);
+
+  destroyWebPlayer();
+  hideOsdImmediate();
+  _watchingSid = null;
+  _watchingResult = null;
+  stopKeepalive();
+  try { await fetch("/api/stream/stop", { method: "POST" }); } catch (_) {}
+
+  document.getElementById("btn-playpause").disabled = true;
+  updatePlayPauseIcon();
+  document.getElementById("btn-epg").disabled = true;
+  closeEpgOverlay();
+  _epgData = null;
+  _epgServiceId = null;
+  document.getElementById("btn-vlc").disabled = true;
+  document.getElementById("btn-stop").disabled = true;
+  return failedCh;
+}
+
+async function handleWeakSignal(channelName) {
+  const failedCh = await teardownSignalFailedPlayback(channelName);
+  _weakSignalChannel = failedCh;
+  _dishTimeoutSat = "";
+  renderWeakSignalOverlay(failedCh);
+  applyFilter();
+  setPlayerMsg(t("msgWeakSignal", { name: failedCh?.ServiceName || t("unknown") }), true);
+}
+
+async function handleDishTimeout(satName, channelName) {
+  const failedCh = await teardownSignalFailedPlayback(channelName);
+  _weakSignalChannel = failedCh;
+  _dishTimeoutSat = satName || failedCh?._satName || "";
+  renderDishTimeoutOverlay(_dishTimeoutSat, failedCh);
+  applyFilter();
+  setPlayerMsg(t("msgDishTimeout", { sat: _dishTimeoutSat || t("unknown") }), true);
 }
 
 function confirmConnectionError() {

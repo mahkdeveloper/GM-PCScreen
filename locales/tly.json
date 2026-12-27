@@ -166,7 +166,13 @@
     "rcuVol": "SƏDO",
     "rcuCh": "KNL",
     "rcuRec": "Nıvışt",
-    "unknown": "Nəzınə"
+    "unknown": "Nəzınə",
+    "weakSignalTitle": "Zəif ya bıə siqnal",
+    "weakSignalSub": "{name} kanali esət qəbuləkərdədə siqnal zəife ya ni. Bo əvəz bıvındən ya co kanal bıvıjınən.",
+    "msgWeakSignal": "{name} kanali zəif ya bıə siqnal",
+    "retryChannelBtn": "Dıborə cəhd kardey",
+    "dishTimeoutTitle": "Siqnal ni ya tarekə dəbaste nıbe",
+    "dishTimeoutSub": "{sat} səpe {name} qəbul karde nıbe. Ya motorinə tarekə dəbaste nıbe, ya ım kanali siqnal zəife ya ni."
   },
   "stbKeys": {
     "ProductName": "Məhsuli Nom",

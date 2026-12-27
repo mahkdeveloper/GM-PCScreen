@@ -166,7 +166,13 @@
     "rcuVol": "VOL",
     "rcuCh": "CAN",
     "rcuRec": "Reg.",
-    "unknown": "Sconosciuto"
+    "unknown": "Sconosciuto",
+    "weakSignalTitle": "Segnale debole o assente",
+    "weakSignalSub": "{name} ha un segnale debole o assente sul ricevitore. Controlla la parabola o scegli un altro canale.",
+    "msgWeakSignal": "Segnale debole o assente su {name}",
+    "retryChannelBtn": "Riprova canale",
+    "dishTimeoutTitle": "Assenza di segnale o mancato puntamento",
+    "dishTimeoutSub": "Impossibile ricevere {name} su {sat}. La parabola motorizzata non si è agganciata oppure il canale ha segnale debole o assente."
   },
   "stbKeys": {
     "ProductName": "Nome prodotto",

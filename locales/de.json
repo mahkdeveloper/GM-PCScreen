@@ -166,7 +166,13 @@
     "rcuVol": "LAUT",
     "rcuCh": "PROG",
     "rcuRec": "Aufn.",
-    "unknown": "Unbekannt"
+    "unknown": "Unbekannt",
+    "weakSignalTitle": "Schwaches oder kein Signal",
+    "weakSignalSub": "{name} hat am Receiver derzeit ein schwaches oder kein Signal. Prüfen Sie die Schüssel oder wählen Sie einen anderen Sender.",
+    "msgWeakSignal": "Schwaches oder kein Signal bei {name}",
+    "retryChannelBtn": "Erneut versuchen",
+    "dishTimeoutTitle": "Kein Signal oder Schüsseldrehung fehlgeschlagen",
+    "dishTimeoutSub": "{name} auf {sat} konnte nicht empfangen werden. Entweder hat der Motor nicht ausgerichtet oder der Sender hat schwaches/kein Signal."
   },
   "stbKeys": {
     "ProductName": "Produktname",

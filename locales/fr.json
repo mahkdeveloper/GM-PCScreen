@@ -166,7 +166,13 @@
     "rcuVol": "VOL",
     "rcuCh": "CH",
     "rcuRec": "Enr.",
-    "unknown": "Inconnu"
+    "unknown": "Inconnu",
+    "weakSignalTitle": "Signal faible ou absent",
+    "weakSignalSub": "La chaîne {name} a un signal faible ou absent sur le récepteur. Vérifiez la parabole ou choisissez une autre chaîne.",
+    "msgWeakSignal": "Signal faible ou absent sur {name}",
+    "retryChannelBtn": "Réessayer",
+    "dishTimeoutTitle": "Signal absent ou échec de rotation",
+    "dishTimeoutSub": "Impossible de recevoir {name} sur {sat}. Soit la parabole motorisée n'a pas verrouillé, soit cette chaîne a un signal faible ou absent."
   },
   "stbKeys": {
     "ProductName": "Nom du produit",

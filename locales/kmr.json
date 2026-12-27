@@ -166,7 +166,13 @@
     "rcuVol": "DENG",
     "rcuCh": "KNL",
     "rcuRec": "Tomar",
-    "unknown": "Nenas"
+    "unknown": "Nenas",
+    "weakSignalTitle": "Sînyala qels an bê sînyal",
+    "weakSignalSub": "Kanala {name} niha li ser wergirê sînyaleke qels e an tune ye. Çanaqê kontrol bike an kanaleke din hilbijêre.",
+    "msgWeakSignal": "Sînyala qels an qutbûyî li ser {name}",
+    "retryChannelBtn": "Dîsa biceribîne",
+    "dishTimeoutTitle": "Bê sînyal an zivirîna çanaqê bi ser neket",
+    "dishTimeoutSub": "{name} li ser {sat} nehat wergirtin. An motora çanaqê kilît nebûye, an jî ev kanal sînyala qels an bê sînyal e."
   },
   "stbKeys": {
     "ProductName": "Navê Berhemê",

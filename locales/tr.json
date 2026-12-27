@@ -166,7 +166,13 @@
     "rcuVol": "SES",
     "rcuCh": "KNL",
     "rcuRec": "Kayıt",
-    "unknown": "Bilinmiyor"
+    "unknown": "Bilinmiyor",
+    "weakSignalTitle": "Zayıf veya Sinyal Yok",
+    "weakSignalSub": "{name} kanalı şu anda alıcıda zayıf sinyale sahip veya sinyalsiz. Çanağı kontrol edin veya başka bir kanal seçin.",
+    "msgWeakSignal": "{name} kanalında zayıf veya sinyal yok",
+    "retryChannelBtn": "Tekrar Dene",
+    "dishTimeoutTitle": "Sinyal Yok veya Çanak Kilitlenemedi",
+    "dishTimeoutSub": "{sat} üzerindeki {name} alınamadı. Motorlu çanak uyduya kilitlenemedi veya bu kanalda sinyal zayıf ya da yok."
   },
   "stbKeys": {
     "ProductName": "Ürün Adı",
