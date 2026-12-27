@@ -2271,6 +2271,7 @@ let _externalSwitchTargetSid = null;
 
 // ── i18n State ────────────────────────────────────────────────────────────────
 let _locales         = [];
+let _serverSavedLang = null;
 let _currentLang     = "en";
 let _enStrings       = {};
 let _i18nStrings     = {};
@@ -2308,6 +2309,7 @@ async function refreshLocalesList() {
     const res = await fetch("/api/locales", { cache: "no-store" });
     if (!res.ok) return;
     const data = await res.json();
+    if ("savedLanguage" in data) _serverSavedLang = data.savedLanguage || null;
     const next = data.locales || [];
     const prevKey = _locales.map(l => `${l.code}:${l.nativeName || l.name}`).join("|");
     const nextKey = next.map(l => `${l.code}:${l.nativeName || l.name}`).join("|");
@@ -2340,7 +2342,7 @@ async function initI18n() {
     }
   } catch (_) {}
 
-  const saved = localStorage.getItem("gm-pcscreen-lang");
+  const saved = _serverSavedLang || localStorage.getItem("gm-pcscreen-lang");
   const available = new Set(_locales.map(l => l.code));
   const initial = (saved && available.has(saved)) ? saved : (available.has("en") ? "en" : (_locales[0]?.code || "en"));
   await setLanguage(initial, false);
@@ -2370,7 +2372,15 @@ async function setLanguage(code, persist = true) {
 
   const sel = document.getElementById("lang-select");
   if (sel && sel.value !== code) sel.value = code;
-  if (persist) localStorage.setItem("gm-pcscreen-lang", code);
+  if (persist) {
+    localStorage.setItem("gm-pcscreen-lang", code);
+    _serverSavedLang = code;
+    fetch("/api/preferences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ language: code }),
+    }).catch(() => {});
+  }
 
   applyTranslations();
 }

@@ -30,7 +30,8 @@ if (!gotLock) {
 
     let port;
     try {
-      ({ port } = await startServer({ port: 0, host: "127.0.0.1" }));
+      const settingsPath = path.join(app.getPath("userData"), "settings.json");
+      ({ port } = await startServer({ port: 0, host: "127.0.0.1", settingsPath }));
     } catch (err) {
       dialog.showErrorBox("GM-PCScreen Startup Error", err.message);
       app.quit();

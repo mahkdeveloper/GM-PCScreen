@@ -59,6 +59,39 @@ function resolveLocalesDir() {
   return path.join(__dirname, "locales");
 }
 
+let _customSettingsPath = null;
+
+function resolveSettingsPath() {
+  if (_customSettingsPath) return _customSettingsPath;
+  if (process.env.GM_SETTINGS_PATH) return process.env.GM_SETTINGS_PATH;
+  return path.join(os.homedir(), ".gm-pcscreen", "settings.json");
+}
+
+function readSettings() {
+  try {
+    const p = resolveSettingsPath();
+    if (!fs.existsSync(p)) return {};
+    const raw = fs.readFileSync(p, "utf8").replace(/^\uFEFF/, "");
+    const parsed = JSON.parse(raw);
+    return (parsed && typeof parsed === "object") ? parsed : {};
+  } catch (_) {
+    return {};
+  }
+}
+
+function writeSettings(patch) {
+  try {
+    const p = resolveSettingsPath();
+    const next = { ...readSettings(), ...patch };
+    fs.mkdirSync(path.dirname(p), { recursive: true });
+    fs.writeFileSync(p, JSON.stringify(next, null, 2), "utf8");
+    return next;
+  } catch (err) {
+    console.warn("  ⚠ Failed to save settings:", err.message);
+    return null;
+  }
+}
+
 const mpegtsPath = path.join(__dirname, "node_modules", "mpegts.js", "dist", "mpegts.js");
 const VLC_CANDIDATES = [
   "C:\\Program Files\\VideoLAN\\VLC\\vlc.exe",
@@ -2066,7 +2099,7 @@ const server = http.createServer((req, res) => {
   // ── Localization files ───────────────────────────────────────────
   if (pathname === "/api/locales" && req.method === "GET") {
     const localesDir = resolveLocalesDir();
-    const order = ["lrc", "ckb", "fa", "en", "fr", "ar"];
+    const order = ["lrc", "ckb", "fa", "azb", "glk", "mzn", "tly", "os"];
     const locales = [];
     if (fs.existsSync(localesDir)) {
       for (const file of fs.readdirSync(localesDir)) {
@@ -2092,14 +2125,42 @@ const server = http.createServer((req, res) => {
       if (ia !== -1 && ib !== -1) return ia - ib;
       if (ia !== -1) return -1;
       if (ib !== -1) return 1;
-      return a.code.localeCompare(b.code);
+      return (a.name || a.code).localeCompare(b.name || b.code, "en", { sensitivity: "base" });
     });
+    const settings = readSettings();
     res.writeHead(200, {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-cache, must-revalidate",
       "Access-Control-Allow-Origin": "*",
     });
-    return res.end(JSON.stringify({ locales }));
+    return res.end(JSON.stringify({ locales, savedLanguage: settings.language || null }));
+  }
+
+  // ── Persistent user preferences (language) ───────────────────────
+  if (pathname === "/api/preferences" && req.method === "GET") {
+    const settings = readSettings();
+    return respond(res, 200, { language: settings.language || null });
+  }
+
+  if (pathname === "/api/preferences" && req.method === "POST") {
+    let body = "";
+    req.on("data", d => body += d);
+    req.on("end", () => {
+      let params;
+      try { params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
+      const lang = typeof params?.language === "string" ? params.language.trim() : "";
+      if (!/^[a-zA-Z0-9_-]+$/.test(lang)) {
+        return respond(res, 400, { error: "Invalid language code" });
+      }
+      const localeFile = path.join(resolveLocalesDir(), `${lang}.json`);
+      if (!fs.existsSync(localeFile)) {
+        return respond(res, 404, { error: "Locale not found" });
+      }
+      const saved = writeSettings({ language: lang });
+      if (!saved) return respond(res, 500, { error: "Failed to persist preferences" });
+      return respond(res, 200, { ok: true, language: saved.language });
+    });
+    return;
   }
 
   const localeMatch = pathname.match(/^\/locales\/([a-zA-Z0-9_-]+)\.json$/);
@@ -2139,7 +2200,8 @@ function respond(res, status, body) {
 
 let _rtspKaTimer = null;
 
-function startServer({ port = HTTP_PORT, host = "127.0.0.1" } = {}) {
+function startServer({ port = HTTP_PORT, host = "127.0.0.1", settingsPath = null } = {}) {
+  _customSettingsPath = settingsPath || null;
   return new Promise((resolve, reject) => {
     startDiscoveryListener();
     const onError = (err) => reject(err);
