@@ -2109,22 +2109,27 @@ const server = http.createServer((req, res) => {
       console.log(`  ▶ Web stream (${mode}) attached for ${activeStream.channel?.ServiceName}`);
       const ff = spawn(ffmpegPath, args, { stdio: ["pipe", "pipe", "pipe"] });
       const streamRef = activeStream;
+      const watch = { mode, startedAt: Date.now(), bytesOut: 0 };
+      streamRef.transcodeWatch = watch;
       streamRef.clients.add(ff.stdin);
       streamRef.ffmpegProcs.add(ff);
 
       ff.stdin.on("error", () => { });
+      ff.stdout.on("data", chunk => { watch.bytesOut += chunk.length; });
       ff.stdout.pipe(res);
       ff.stderr.on("data", chunk => console.warn("ffmpeg:", chunk.toString().trim()));
 
       const cleanupFf = () => {
         streamRef.clients.delete(ff.stdin);
         streamRef.ffmpegProcs.delete(ff);
+        if (streamRef.transcodeWatch === watch) streamRef.transcodeWatch = null;
         try { ff.kill(); } catch (_) { }
       };
       req.on("close", cleanupFf);
       ff.on("exit", () => {
         streamRef.clients.delete(ff.stdin);
         streamRef.ffmpegProcs.delete(ff);
+        if (streamRef.transcodeWatch === watch) streamRef.transcodeWatch = null;
         if (!res.writableEnded) res.end();
       });
       return;
@@ -2212,9 +2217,19 @@ const server = http.createServer((req, res) => {
         });
       }
 
+      const tw = activeStream.transcodeWatch;
+      const transcodeStalled = Boolean(
+        tw &&
+        tw.mode === "transcode" &&
+        tw.bytesOut === 0 &&
+        rtpPackets > 0 &&
+        (Date.now() - tw.startedAt) >= 10000
+      );
+
       const stalled = (rtpPackets === 0 && elapsedMs >= 3800) ||
         (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 2500) ||
-        (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1000));
+        (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1000)) ||
+        transcodeStalled;
 
       const satName = activeStream.channel?._satName || "";
       const isDishSwitch = Boolean(activeStream.needsSatSwitch || activeStream.got2009);
@@ -2340,7 +2355,8 @@ const server = http.createServer((req, res) => {
           } else if (
             stbStatus.state === "on" &&
             ((rtpPackets === 0 && elapsedMs >= tuningGraceMs) ||
-              (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 6000))
+              (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 6000) ||
+              transcodeStalled)
           ) {
             weakSignal = true;
             activeStream.weakSignal = true;

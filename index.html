@@ -3468,7 +3468,13 @@ function attachWebPlayer(streamUrl, ch, mode) {
     }
   });
 
-  // Watchdog: check stream health at 4.8s; reschedule while motorized dish is still locking
+  // Watchdog: handle auto-fallback stages cleanly, then keep trying to buffer in the final stage
+  // (e.g. weak/scrambled video in transcode) before timing out into the Weak Signal overlay.
+  const FINAL_BUFFER_TIMEOUT_MS = 12000;
+  let lastWatchdogTime = Number(videoEl.currentTime || 0);
+  let stallStartedAt = Date.now();
+  let watchdogChecks = 0;
+
   const scheduleWatchdog = (delayMs = 4800) => {
     if (_playWatchdog) clearTimeout(_playWatchdog);
     _playWatchdog = setTimeout(async () => {
@@ -3476,16 +3482,44 @@ function attachWebPlayer(streamUrl, ch, mode) {
       const health = await checkStreamHealth();
       if (health === true) return;
       if (health === "waiting") {
+        stallStartedAt = null;
         scheduleWatchdog(2500);
         return;
       }
 
       if (tsPlayer !== player) return;
-      if (!ch?.Radio && document.getElementById("stream-mode").value === "auto" && capabilities.ffmpeg && _fallbackStage < 2) {
-        if (videoEl.readyState < 2 || videoEl.videoWidth === 0) {
-          tryAutoFallback(ch, "No decoded video frames");
-        }
+      const curTime = Number(videoEl.currentTime || 0);
+      const streamMode = document.getElementById("stream-mode").value;
+      const isFinalStage = Boolean(ch?.Radio || streamMode !== "auto" || !capabilities.ffmpeg || _fallbackStage >= 2);
+      const hasFrame = ch?.Radio ? (videoEl.readyState >= 2) : (videoEl.readyState >= 2 && videoEl.videoWidth > 0);
+      if (hasFrame && videoEl.paused) {
+        stallStartedAt = null;
+        lastWatchdogTime = curTime;
+        scheduleWatchdog(2500);
+        return;
       }
+
+      const progressing = hasFrame && (curTime > lastWatchdogTime + 0.05 || (watchdogChecks === 0 && videoEl.readyState >= 3));
+      lastWatchdogTime = curTime;
+      watchdogChecks++;
+
+      if (progressing) {
+        stallStartedAt = null;
+        scheduleWatchdog(3000);
+        return;
+      }
+
+      if (!isFinalStage && !hasFrame) {
+        tryAutoFallback(ch, "No decoded video frames");
+        return;
+      }
+
+      if (!stallStartedAt) stallStartedAt = Date.now();
+      if (Date.now() - stallStartedAt >= FINAL_BUFFER_TIMEOUT_MS) {
+        await handleWeakSignal(ch?.ServiceName);
+        return;
+      }
+      scheduleWatchdog(2500);
     }, delayMs);
   };
   scheduleWatchdog(4800);
@@ -3524,7 +3558,7 @@ async function tryAutoFallback(ch, reason) {
       return;
     }
   }
-  setPlayerMsg(t("msgPlaybackError", { reason }), true);
+  await handleWeakSignal(ch?.ServiceName || reason);
 }
 
 videoEl.addEventListener("error", () => {
