@@ -29,8 +29,15 @@ if (!gotLock) {
     }
 
     let port;
+    const settingsPath = path.join(app.getPath("userData"), "settings.json");
+    let savedTheme = "dark";
     try {
-      const settingsPath = path.join(app.getPath("userData"), "settings.json");
+      if (fs.existsSync(settingsPath)) {
+        const s = JSON.parse(fs.readFileSync(settingsPath, "utf8"));
+        if (s && (s.theme === "light" || s.theme === "dark")) savedTheme = s.theme;
+      }
+    } catch (_) {}
+    try {
       ({ port } = await startServer({ port: 0, host: "127.0.0.1", settingsPath }));
     } catch (err) {
       dialog.showErrorBox("GM-PCScreen Startup Error", err.message);
@@ -44,7 +51,7 @@ if (!gotLock) {
       minWidth: 920,
       minHeight: 620,
       title: "GM-PCScreen",
-      backgroundColor: "#04080e",
+      backgroundColor: savedTheme === "light" ? "#c2cad6" : "#1c1f24",
       autoHideMenuBar: true,
       show: false,
       icon: appIcon.isEmpty() ? undefined : appIcon,

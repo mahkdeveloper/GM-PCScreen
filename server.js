@@ -2473,13 +2473,22 @@ const server = http.createServer((req, res) => {
       "Cache-Control": "no-cache, must-revalidate",
       "Access-Control-Allow-Origin": "*",
     });
-    return res.end(JSON.stringify({ locales, savedLanguage: settings.language || null }));
+    return res.end(JSON.stringify({
+      locales,
+      savedLanguage: settings.language || null,
+      savedTheme: settings.theme || "dark",
+      savedAccent: settings.accent || "#06b6d4",
+    }));
   }
 
-  // ── Persistent user preferences (language) ───────────────────────
+  // ── Persistent user preferences (language, theme, accent) ────────
   if (pathname === "/api/preferences" && req.method === "GET") {
     const settings = readSettings();
-    return respond(res, 200, { language: settings.language || null });
+    return respond(res, 200, {
+      language: settings.language || null,
+      theme: settings.theme || "dark",
+      accent: settings.accent || "#06b6d4",
+    });
   }
 
   if (pathname === "/api/preferences" && req.method === "POST") {
@@ -2488,17 +2497,43 @@ const server = http.createServer((req, res) => {
     req.on("end", () => {
       let params;
       try { params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
-      const lang = typeof params?.language === "string" ? params.language.trim() : "";
-      if (!/^[a-zA-Z0-9_-]+$/.test(lang)) {
-        return respond(res, 400, { error: "Invalid language code" });
+      const patch = {};
+      if (params && "language" in params) {
+        const lang = typeof params.language === "string" ? params.language.trim() : "";
+        if (!/^[a-zA-Z0-9_-]+$/.test(lang)) {
+          return respond(res, 400, { error: "Invalid language code" });
+        }
+        const localeFile = path.join(resolveLocalesDir(), `${lang}.json`);
+        if (!fs.existsSync(localeFile)) {
+          return respond(res, 404, { error: "Locale not found" });
+        }
+        patch.language = lang;
       }
-      const localeFile = path.join(resolveLocalesDir(), `${lang}.json`);
-      if (!fs.existsSync(localeFile)) {
-        return respond(res, 404, { error: "Locale not found" });
+      if (params && "theme" in params) {
+        const theme = typeof params.theme === "string" ? params.theme.trim() : "";
+        if (theme !== "dark" && theme !== "light") {
+          return respond(res, 400, { error: "Invalid theme mode" });
+        }
+        patch.theme = theme;
       }
-      const saved = writeSettings({ language: lang });
+      if (params && "accent" in params) {
+        const accent = typeof params.accent === "string" ? params.accent.trim() : "";
+        if (!/^#[0-9a-fA-F]{6}$/.test(accent)) {
+          return respond(res, 400, { error: "Invalid accent color" });
+        }
+        patch.accent = accent.toLowerCase();
+      }
+      if (!Object.keys(patch).length) {
+        return respond(res, 400, { error: "No valid preferences provided" });
+      }
+      const saved = writeSettings(patch);
       if (!saved) return respond(res, 500, { error: "Failed to persist preferences" });
-      return respond(res, 200, { ok: true, language: saved.language });
+      return respond(res, 200, {
+        ok: true,
+        language: saved.language || null,
+        theme: saved.theme || null,
+        accent: saved.accent || null,
+      });
     });
     return;
   }
