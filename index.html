@@ -328,17 +328,39 @@
       font-size: 15px;
       font-weight: 700;
       letter-spacing: -0.01em;
+      line-height: 1.15;
       color: var(--text);
     }
 
     .brand-sub {
-      font-size: 10px;
+      font-size: 9px;
       color: var(--accent-text);
-      letter-spacing: 0.06em;
+      letter-spacing: 0.055em;
       text-transform: uppercase;
       font-weight: 700;
       display: block;
-      margin-top: -1px;
+      line-height: 1.2;
+      margin-top: 1px;
+    }
+
+    .brand-ver {
+      display: inline-block;
+      margin-top: 3px;
+      font-family: var(--mono);
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-inset);
+      border: 1px solid var(--border);
+      box-shadow: var(--neu-in);
+      color: var(--muted);
+      letter-spacing: 0.03em;
+      line-height: 1.25;
+    }
+
+    .brand-ver[hidden] {
+      display: none;
     }
 
     .device-bar {
@@ -384,7 +406,7 @@
       position: absolute;
       top: calc(100% + 10px);
       inset-inline-start: 0;
-      width: 336px;
+      width: 376px;
       max-width: calc(100vw - 24px);
       background: var(--popover-bg);
       border: 1px solid var(--border2);
@@ -440,8 +462,8 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 9px 11px;
+      gap: 8px;
+      padding: 8px 10px;
       border-radius: var(--radius-md);
       background: linear-gradient(145deg, var(--surface-hi), var(--surface-lo));
       border: 1px solid var(--border);
@@ -475,6 +497,7 @@
     }
 
     .dev-menu-main {
+      flex: 1;
       display: flex;
       align-items: center;
       gap: 8px;
@@ -485,6 +508,7 @@
       display: flex;
       flex-direction: column;
       min-width: 0;
+      flex: 1;
     }
 
     .dev-menu-model {
@@ -498,14 +522,17 @@
 
     .dev-menu-host {
       font-family: var(--mono);
-      font-size: 11px;
+      font-size: 10px;
       color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     .dev-menu-badge {
-      font-size: 10px;
+      font-size: 9.5px;
       font-weight: 700;
-      padding: 3px 8px;
+      padding: 2px 7px;
       border-radius: var(--radius-pill);
       background: var(--accent-soft);
       color: var(--accent-text);
@@ -3031,6 +3058,7 @@
         <div>
           <div class="brand-title">GM-PCScreen</div>
           <span class="brand-sub" data-i18n="brandSub">Satellite Live TV</span>
+          <span class="brand-ver ltr-num" id="app-version" hidden></span>
         </div>
       </div>
 
@@ -4244,6 +4272,15 @@
         const capRes = await fetch("/api/capabilities");
         if (capRes.ok) capabilities = await capRes.json();
       } catch (_) { }
+
+      if (capabilities?.version) {
+        const verEl = document.getElementById("app-version");
+        if (verEl) {
+          verEl.textContent = `v${capabilities.version}`;
+          verEl.hidden = false;
+        }
+        document.title = `GM-PCScreen v${capabilities.version}`;
+      }
 
       if (!capabilities.ffmpeg) {
         _streamMode = "raw";

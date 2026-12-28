@@ -21,6 +21,11 @@ if (!gotLock) {
     Menu.setApplicationMenu(null);
 
     const fs = require("fs");
+    let appVersion = "";
+    try {
+      const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+      if (pkg && typeof pkg.version === "string") appVersion = pkg.version.trim();
+    } catch (_) {}
     const buildIconPath = path.join(__dirname, "build", "icon.png");
     const iconPath = fs.existsSync(buildIconPath) ? buildIconPath : path.join(__dirname, "logo.png");
     const appIcon = nativeImage.createFromPath(iconPath);
@@ -50,7 +55,7 @@ if (!gotLock) {
       height: 840,
       minWidth: 920,
       minHeight: 620,
-      title: "GM-PCScreen",
+      title: appVersion ? `GM-PCScreen v${appVersion}` : "GM-PCScreen",
       backgroundColor: savedTheme === "light" ? "#c2cad6" : "#1c1f24",
       autoHideMenuBar: true,
       show: false,

@@ -36,6 +36,15 @@ const PAGE_SIZE = 100;
 const FRAME_MAGIC = Buffer.from("GCDH");
 const GREETING_BYTES = 108;
 
+function readAppVersion() {
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "utf8"));
+    return typeof pkg?.version === "string" ? pkg.version.trim() : "";
+  } catch (_) {
+    return "";
+  }
+}
+
 const RTP_PORT = 10022;
 const RTCP_PORT = 10023;
 
@@ -2056,6 +2065,7 @@ const server = http.createServer((req, res) => {
   // ── Capabilities & vendor assets ─────────────────────────────────
   if (pathname === "/api/capabilities" && req.method === "GET") {
     return respond(res, 200, {
+      version: readAppVersion(),
       mpegts: fs.existsSync(mpegtsPath),
       ffmpeg: Boolean(ffmpegPath),
       vlc: Boolean(vlcPath),
