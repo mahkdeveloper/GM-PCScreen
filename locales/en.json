@@ -180,7 +180,10 @@
     "themeLight": "Light",
     "accentColorLabel": "Accent Palette",
     "customColorLabel": "Custom",
-    "resetThemeBtn": "Reset"
+    "resetThemeBtn": "Reset",
+    "scrambledTitle": "Scrambled Channel",
+    "scrambledSub": "{name} is scrambled or encrypted right now. Enter the BISS/CA key on your receiver or choose another channel.",
+    "msgScrambledChannel": "Scrambled channel: {name}"
   },
   "stbKeys": {
     "ProductName": "Product Name",

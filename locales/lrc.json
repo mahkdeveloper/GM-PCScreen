@@ -180,7 +180,10 @@
     "themeLight": "رۏشن",
     "accentColorLabel": "پالئت رٱنگ",
     "customColorLabel": "دئڵخاز",
-    "resetThemeBtn": "بازنئشانی"
+    "resetThemeBtn": "بازنئشانی",
+    "scrambledTitle": "شأڤأکە کۆددار",
+    "scrambledSub": "شأڤأکە {name} ئیسە کۆددار یا قوفلە. کۆد BISS نە د دأزگا گئرننە بئزینؽت یا یئ شأڤأکە هأنی نە ڤئرجؽنؽت.",
+    "msgScrambledChannel": "شأڤأکە کۆددار: {name}"
   },
   "stbKeys": {
     "ProductName": "نوم بٱرهٱم",

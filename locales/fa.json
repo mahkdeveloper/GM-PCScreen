@@ -180,7 +180,10 @@
     "themeLight": "روشن",
     "accentColorLabel": "پالت رنگ",
     "customColorLabel": "دلخواه",
-    "resetThemeBtn": "بازنشانی"
+    "resetThemeBtn": "بازنشانی",
+    "scrambledTitle": "شبکه کدگذاری‌شده",
+    "scrambledSub": "شبکه {name} در حال حاضر کدگذاری‌شده است. کد BISS را روی گیرنده وارد کنید یا شبکه دیگری برگزینید.",
+    "msgScrambledChannel": "شبکه کدگذاری‌شده: {name}"
   },
   "stbKeys": {
     "ProductName": "نام محصول",

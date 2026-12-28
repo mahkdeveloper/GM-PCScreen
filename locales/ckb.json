@@ -180,7 +180,10 @@
     "themeLight": "ڕووناک",
     "accentColorLabel": "پالێتی ڕەنگ",
     "customColorLabel": "دڵخواز",
-    "resetThemeBtn": "ڕێکخستنەوە"
+    "resetThemeBtn": "ڕێکخستنەوە",
+    "scrambledTitle": "کەناڵی شفرەکراو",
+    "scrambledSub": "کەناڵی {name} لە ئێستادا شفرەکراوە. کلیلی BISS لەسەر وەرگرەکە بنووسە یان کەناڵێکی تر هەڵبژێرە.",
+    "msgScrambledChannel": "کەناڵی شفرەکراو: {name}"
   },
   "stbKeys": {
     "ProductName": "ناوی بەرهەم",

@@ -180,7 +180,10 @@
     "themeLight": "Claro",
     "accentColorLabel": "Paleta de acento",
     "customColorLabel": "Personalizado",
-    "resetThemeBtn": "Restablecer"
+    "resetThemeBtn": "Restablecer",
+    "scrambledTitle": "Canal codificado",
+    "scrambledSub": "El canal {name} está codificado en este momento. Introduce la clave BISS en tu receptor o elige otro canal.",
+    "msgScrambledChannel": "Canal codificado: {name}"
   },
   "stbKeys": {
     "ProductName": "Nombre del producto",

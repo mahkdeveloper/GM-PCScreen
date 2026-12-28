@@ -180,7 +180,10 @@
     "themeLight": "Ronahî",
     "accentColorLabel": "Paleta Rengan",
     "customColorLabel": "Taybet",
-    "resetThemeBtn": "Sifir bike"
+    "resetThemeBtn": "Sifir bike",
+    "scrambledTitle": "Kanala şîfrekirî",
+    "scrambledSub": "Kanala {name} niha şîfrekirî ye. Mifteya BISS li ser wergirê têkeve an kanaleke din hilbijêre.",
+    "msgScrambledChannel": "Kanala şîfrekirî: {name}"
   },
   "stbKeys": {
     "ProductName": "Navê Berhemê",

@@ -180,7 +180,10 @@
     "themeLight": "Рухс",
     "accentColorLabel": "Хуызты палитрæ",
     "customColorLabel": "Хи хуыз",
-    "resetThemeBtn": "Раздахын"
+    "resetThemeBtn": "Раздахын",
+    "scrambledTitle": "Шифргонд канал",
+    "scrambledSub": "Канал {name} ныртæккæ шифргонд у. Иседжы мидæг BISS-код бавæр кæнæ æндæр канал равзар.",
+    "msgScrambledChannel": "Шифргонд канал: {name}"
   },
   "stbKeys": {
     "ProductName": "Продукты ном",

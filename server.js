@@ -1505,6 +1505,15 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     _sessionBusy = false;
   }
 
+  const targetVideoPid = Number(ch.VideoPID) || 0;
+  const targetAudioPids = new Set(
+    (Array.isArray(ch.AudioArray) ? ch.AudioArray : [])
+      .map(a => Number(a?.PID))
+      .filter(p => p > 0 && p < 8191)
+  );
+  const targetPmtPid = Number(ch.PMTPID) || 0;
+  const isValidPid = (p) => p > 0 && p < 8191;
+
   const clients = new Set();
   const ffmpegProcs = new Set();
   const streamState = {
@@ -1523,16 +1532,37 @@ async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIn
     externalChannelChange: null,
     rtspClosed: false,
     startedAt: Date.now(),
+    firstRtpAt: 0,
     rtpPacketCount: 0,
     lastRtpAt: 0,
+    clearAvPackets: 0,
+    scrambledAvPackets: 0,
+    psiPackets: 0,
+    scrambled: false,
   };
   rtspSess.socket?.once("close", () => { streamState.rtspClosed = true; });
 
   udpSock.on("message", (msg) => {
     const ts = extractRtpPayload(msg);
     if (!ts) return;
+    const now = Date.now();
+    if (!streamState.firstRtpAt) streamState.firstRtpAt = now;
     streamState.rtpPacketCount++;
-    streamState.lastRtpAt = Date.now();
+    streamState.lastRtpAt = now;
+    for (let off = 0; off + 188 <= ts.length; off += 188) {
+      if (ts[off] !== 0x47) break;
+      const pid = ((ts[off + 1] & 0x1f) << 8) | ts[off + 2];
+      if (pid === 8191) continue;
+      const scram = (ts[off + 3] & 0xc0) >> 6;
+      const isAvPid = (isValidPid(targetVideoPid) && pid === targetVideoPid) || targetAudioPids.has(pid);
+      if (scram !== 0) {
+        if (isAvPid || (pid >= 32 && pid !== targetPmtPid)) streamState.scrambledAvPackets++;
+      } else if (isAvPid) {
+        streamState.clearAvPackets++;
+      } else if (pid < 32 || pid === targetPmtPid) {
+        streamState.psiPackets++;
+      }
+    }
     if (streamState.rtpPacketCount === 1) {
       setDevicePowerState(host, "on");
       console.log(`  ✔ Receiving RTP/MPEG-TS packets on UDP :${RTP_PORT} (${ts.length} bytes)`);
@@ -2217,8 +2247,20 @@ const server = http.createServer((req, res) => {
         });
       }
 
+      const sinceFirstRtpMs = activeStream.firstRtpAt ? (Date.now() - activeStream.firstRtpAt) : 0;
+      const isScrambleMarked = Boolean(activeStream.channel?.Scramble);
+      const scrambledByStream =
+        activeStream.clearAvPackets === 0 &&
+        (
+          (activeStream.scrambledAvPackets >= 8 && sinceFirstRtpMs >= 2500) ||
+          (isScrambleMarked && activeStream.psiPackets >= 6 && sinceFirstRtpMs >= 4500)
+        );
+      const scrambled = Boolean(activeStream.scrambled || scrambledByStream);
+      if (scrambled) activeStream.scrambled = true;
+
       const tw = activeStream.transcodeWatch;
       const transcodeStalled = Boolean(
+        !scrambled &&
         tw &&
         tw.mode === "transcode" &&
         tw.bytesOut === 0 &&
@@ -2233,7 +2275,8 @@ const server = http.createServer((req, res) => {
 
       const satName = activeStream.channel?._satName || "";
       const isDishSwitch = Boolean(activeStream.needsSatSwitch || activeStream.got2009);
-      const tuningGraceMs = isDishSwitch ? 45000 : (activeStream.needsTune ? 8500 : 4500);
+      const baseGrace = isScrambleMarked ? 6000 : 4500;
+      const tuningGraceMs = isDishSwitch ? 45000 : (activeStream.needsTune ? 8500 : baseGrace);
       let weakSignal = Boolean(activeStream.weakSignal);
       const dishTimeoutLatched = Boolean(activeStream.dishTimeout);
 
@@ -2244,12 +2287,33 @@ const server = http.createServer((req, res) => {
           elapsedMs,
           lastRtpAgoMs,
           receiverOff: false,
+          scrambled: false,
           weakSignal: false,
           waitingForSignal: false,
           tuningDish: false,
           dishTimeout: true,
           satName,
           channelName: activeStream.channel?.ServiceName || "",
+          externalChannelChange: false,
+          powerState: "on",
+        });
+      }
+
+      if (scrambled) {
+        setDevicePowerState(activeStream.host, "on");
+        return respond(res, 200, {
+          active: true,
+          rtpPackets,
+          elapsedMs,
+          lastRtpAgoMs,
+          receiverOff: false,
+          scrambled: true,
+          weakSignal: false,
+          channelName: activeStream.channel?.ServiceName || "",
+          waitingForSignal: false,
+          tuningDish: false,
+          dishTimeout: false,
+          satName,
           externalChannelChange: false,
           powerState: "on",
         });
@@ -2375,6 +2439,7 @@ const server = http.createServer((req, res) => {
         elapsedMs,
         lastRtpAgoMs,
         receiverOff,
+        scrambled: false,
         weakSignal,
         channelName: activeStream.channel?.ServiceName || "",
         waitingForSignal: false,

@@ -180,7 +180,10 @@
     "themeLight": "فاتح",
     "accentColorLabel": "لوحة الألوان",
     "customColorLabel": "مخصص",
-    "resetThemeBtn": "إعادة ضبط"
+    "resetThemeBtn": "إعادة ضبط",
+    "scrambledTitle": "قناة مشفّرة",
+    "scrambledSub": "القناة {name} مشفّرة حالياً. أدخل مفتاح BISS على جهاز الاستقبال أو اختر قناة أخرى.",
+    "msgScrambledChannel": "قناة مشفّرة: {name}"
   },
   "stbKeys": {
     "ProductName": "اسم المنتج",

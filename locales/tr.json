@@ -180,7 +180,10 @@
     "themeLight": "Açık",
     "accentColorLabel": "Vurgu Paleti",
     "customColorLabel": "Özel",
-    "resetThemeBtn": "Sıfırla"
+    "resetThemeBtn": "Sıfırla",
+    "scrambledTitle": "Şifreli Kanal",
+    "scrambledSub": "{name} kanalı şu anda şifreli. Alıcıda BISS anahtarını girin veya başka bir kanal seçin.",
+    "msgScrambledChannel": "Şifreli kanal: {name}"
   },
   "stbKeys": {
     "ProductName": "Ürün Adı",

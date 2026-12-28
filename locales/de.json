@@ -180,7 +180,10 @@
     "themeLight": "Hell",
     "accentColorLabel": "Akzentpalette",
     "customColorLabel": "Benutzerdef.",
-    "resetThemeBtn": "Zurücksetzen"
+    "resetThemeBtn": "Zurücksetzen",
+    "scrambledTitle": "Verschlüsselter Sender",
+    "scrambledSub": "{name} ist derzeit verschlüsselt. Geben Sie den BISS-Schlüssel am Receiver ein oder wählen Sie einen anderen Sender.",
+    "msgScrambledChannel": "Verschlüsselter Sender: {name}"
   },
   "stbKeys": {
     "ProductName": "Produktname",

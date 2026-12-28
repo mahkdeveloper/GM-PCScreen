@@ -180,7 +180,10 @@
     "themeLight": "روشن",
     "accentColorLabel": "رنگ پالت",
     "customColorLabel": "دلخا",
-    "resetThemeBtn": "وردگرن"
+    "resetThemeBtn": "وردگرن",
+    "scrambledTitle": "کددارِ شبکه",
+    "scrambledSub": "{name} شبکه اسا قفل یا کددار هسته. گیرنده دله BISS کد ره هادین یا اتا دیگه شبکه ره دچی‌ین.",
+    "msgScrambledChannel": "کددار شبکه: {name}"
   },
   "stbKeys": {
     "ProductName": "محصولِ نوم",

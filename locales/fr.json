@@ -180,7 +180,10 @@
     "themeLight": "Clair",
     "accentColorLabel": "Palette d'accent",
     "customColorLabel": "Perso",
-    "resetThemeBtn": "Réinitialiser"
+    "resetThemeBtn": "Réinitialiser",
+    "scrambledTitle": "Chaîne cryptée",
+    "scrambledSub": "La chaîne {name} est actuellement cryptée. Saisissez la clé BISS sur votre récepteur ou choisissez une autre chaîne.",
+    "msgScrambledChannel": "Chaîne cryptée : {name}"
   },
   "stbKeys": {
     "ProductName": "Nom du produit",

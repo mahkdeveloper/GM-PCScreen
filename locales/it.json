@@ -180,7 +180,10 @@
     "themeLight": "Chiaro",
     "accentColorLabel": "Tavolozza colori",
     "customColorLabel": "Personalizzato",
-    "resetThemeBtn": "Ripristina"
+    "resetThemeBtn": "Ripristina",
+    "scrambledTitle": "Canale criptato",
+    "scrambledSub": "Il canale {name} è attualmente criptato. Inserisci la chiave BISS sul ricevitore o scegli un altro canale.",
+    "msgScrambledChannel": "Canale criptato: {name}"
   },
   "stbKeys": {
     "ProductName": "Nome prodotto",

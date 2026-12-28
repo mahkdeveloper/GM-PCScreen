@@ -180,7 +180,10 @@
     "themeLight": "Rüşnə",
     "accentColorLabel": "Rəngə palitrə",
     "customColorLabel": "Piyə",
-    "resetThemeBtn": "Ogardın"
+    "resetThemeBtn": "Ogardın",
+    "scrambledTitle": "Şifrə kərdə bıə kanal",
+    "scrambledSub": "{name} kanali esət şifrə kərdə bıə. Qəbuləkərdədə BISS kodi bıdəyn ya co kanal bıvıjınən.",
+    "msgScrambledChannel": "Şifrə kərdə bıə kanal: {name}"
   },
   "stbKeys": {
     "ProductName": "Məhsuli Nom",

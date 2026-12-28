@@ -180,7 +180,10 @@
     "themeLight": "آیدینلیق",
     "accentColorLabel": "رنگ پالتی",
     "customColorLabel": "اؤزل",
-    "resetThemeBtn": "سیفیرلا"
+    "resetThemeBtn": "سیفیرلا",
+    "scrambledTitle": "کودلانمیش کانال",
+    "scrambledSub": "{name} کانالی ایندی کودلانمیش‌دیر. آلیجیدا BISS آچارینی گیرین و یا باشقا کانال سئچین.",
+    "msgScrambledChannel": "کودلانمیش کانال: {name}"
   },
   "stbKeys": {
     "ProductName": "محصول آدی",

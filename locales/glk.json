@@ -180,7 +180,10 @@
     "themeLight": "روشؤن",
     "accentColorLabel": "رنگˇ پالت",
     "customColorLabel": "دیلخاز",
-    "resetThemeBtn": "وأگردان"
+    "resetThemeBtn": "وأگردان",
+    "scrambledTitle": "کود‌بئن‌بؤسته شبکه",
+    "scrambledSub": "{name} شبکه هسأ قوفل یا کود‌دار ایسه. گیرنده سر BISS کؤد أ وارد بکونین یا ایتا دئه شبکهˇ ویجین بکونین.",
+    "msgScrambledChannel": "کود‌دارˇ شبکه: {name}"
   },
   "stbKeys": {
     "ProductName": "محصولˇ نوم",

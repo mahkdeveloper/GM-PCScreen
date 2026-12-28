@@ -180,7 +180,10 @@
     "themeLight": "Լուսավոր",
     "accentColorLabel": "Գունապնակ",
     "customColorLabel": "Հատուկ",
-    "resetThemeBtn": "Վերակայել"
+    "resetThemeBtn": "Վերակայել",
+    "scrambledTitle": "Կոդավորված ալիք",
+    "scrambledSub": "{name} ալիքը ներկայումս կոդավորված է։ Մուտքագրեք BISS բանալին ընդունիչում կամ ընտրեք այլ ալիք։",
+    "msgScrambledChannel": "Կոդավորված ալիք՝ {name}"
   },
   "stbKeys": {
     "ProductName": "Արտադրանքի անվանում",

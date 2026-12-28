@@ -180,7 +180,10 @@
     "themeLight": "Светлая",
     "accentColorLabel": "Палитра акцента",
     "customColorLabel": "Свой",
-    "resetThemeBtn": "Сбросить"
+    "resetThemeBtn": "Сбросить",
+    "scrambledTitle": "Кодированный канал",
+    "scrambledSub": "Канал {name} сейчас закодирован. Введите ключ BISS на приёмнике или выберите другой канал.",
+    "msgScrambledChannel": "Кодированный канал: {name}"
   },
   "stbKeys": {
     "ProductName": "Название продукта",
