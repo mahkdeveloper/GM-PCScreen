@@ -1255,7 +1255,9 @@ let _activeSwitchId = 0;
 async function startStream(host, ch, sess, { needsTune, needsSatSwitch, newSatIndex, sendChannelChange, fromExternalSwitch = false }) {
   const switchId = ++_activeSwitchId;
   const rtspUrl = buildRtspUrl(host, ch);
-  const tvServiceIdAtStart = cache?.channels?.find(c => c.Playing === 1)?.ServiceID ?? ch.ServiceID ?? null;
+  const tvServiceIdAtStart = (sendChannelChange || fromExternalSwitch)
+    ? ch.ServiceID
+    : (cache?.channels?.find(c => c.Playing === 1)?.ServiceID ?? ch.ServiceID ?? null);
 
   // ── Tear down previous stream (skip req=1012 if STB remote already tuned itself) ──
   if (activeStream || stbHasActiveRtsp) await stopStream(sess, { skip1012: Boolean(fromExternalSwitch) });
@@ -2253,7 +2255,7 @@ const server = http.createServer((req, res) => {
         activeStream.clearAvPackets === 0 &&
         (
           (activeStream.scrambledAvPackets >= 8 && sinceFirstRtpMs >= 2500) ||
-          (isScrambleMarked && activeStream.psiPackets >= 6 && sinceFirstRtpMs >= 4500)
+          (isScrambleMarked && activeStream.psiPackets >= 6 && sinceFirstRtpMs >= 3000)
         );
       const scrambled = Boolean(activeStream.scrambled || scrambledByStream);
       if (scrambled) activeStream.scrambled = true;
@@ -2268,8 +2270,9 @@ const server = http.createServer((req, res) => {
         (Date.now() - tw.startedAt) >= 10000
       );
 
+      const rtpGapMs = (isScrambleMarked && activeStream.clearAvPackets === 0) ? 5000 : 2500;
       const stalled = (rtpPackets === 0 && elapsedMs >= 3800) ||
-        (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 2500) ||
+        (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= rtpGapMs) ||
         (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1000)) ||
         transcodeStalled;
 
@@ -2373,7 +2376,10 @@ const server = http.createServer((req, res) => {
           if (
             tvCh &&
             (tvCh._tpIndex !== activeStream.channel?._tpIndex ||
-              (activeStream.tvServiceIdAtStart && tvCh.ServiceID !== activeStream.tvServiceIdAtStart && lastRtpAgoMs >= 2500))
+              (activeStream.tvServiceIdAtStart &&
+                tvCh.ServiceID !== activeStream.tvServiceIdAtStart &&
+                tvCh.ServiceID !== activeStream.channel?.ServiceID &&
+                lastRtpAgoMs >= 2500))
           ) {
             await beginExternalSwitch(activeStream, tvCh);
             const sw = activeStream.externalSwitch;

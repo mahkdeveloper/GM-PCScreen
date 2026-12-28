@@ -4781,7 +4781,11 @@
           await handleReceiverTurnedOff(t("receiverOffShort"));
           return true;
         }
-      } catch (_) { }
+      } catch (_) {
+        if (_lastExtSyncSid && !tsPlayer && !_extWaitTimer && _watchingSid && _connectedHost && !_isTuning) {
+          _extWaitTimer = setTimeout(() => { checkStreamHealth(); }, 1000);
+        }
+      }
       return false;
     }
 
@@ -4814,7 +4818,7 @@
         syncSatSelectionForTvChange(targetCh);
       }
 
-      if (newSid === _watchingSid) return;
+      if (newSid === _watchingSid && tsPlayer) return;
       _externalSwitchTargetSid = newSid;
       setPlayerMsg(t("msgStbChannelChanged", { name: targetCh?.ServiceName || t("unknown") }));
       try {
@@ -5185,6 +5189,7 @@
       const sameTp = _currentTpIndex != null && ch._tpIndex === _currentTpIndex;
       const myTuneSeq = ++_tuneSeq;
       _isTuning = true;
+      if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
       _weakSignalChannel = null;
       _dishTimeoutSat = "";
       document.getElementById("tv-standby").classList.add("hidden");
