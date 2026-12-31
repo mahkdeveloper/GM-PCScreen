@@ -183,7 +183,18 @@
     "resetThemeBtn": "Restablecer",
     "scrambledTitle": "Canal codificado",
     "scrambledSub": "El canal {name} está codificado en este momento. Introduce la clave BISS en tu receptor o elige otro canal.",
-    "msgScrambledChannel": "Canal codificado: {name}"
+    "msgScrambledChannel": "Canal codificado: {name}",
+    "pipBtn": "Emergente",
+    "pipBtnTitle": "Video flotante / Imagen en imagen (P)",
+    "pipActiveTitle": "Video flotante activo",
+    "pipActiveSub": "{name} se reproduce en la ventana flotante",
+    "pipReturnBtn": "Volver a la ventana",
+    "pipUnsupported": "El video flotante (PiP) no es compatible con este navegador",
+    "pipWaitVideo": "Espera a que inicie el video antes de abrir el modo emergente",
+    "pipAlwaysOnTop": "Siempre visible",
+    "pipAlwaysOnTopOn": "Fijado arriba",
+    "pipAlwaysOnTopOff": "Sin fijar",
+    "closeBtn": "Cerrar"
   },
   "stbKeys": {
     "ProductName": "Nombre del producto",

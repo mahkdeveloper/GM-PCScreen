@@ -183,7 +183,18 @@
     "resetThemeBtn": "Ogardın",
     "scrambledTitle": "Şifrə kərdə bıə kanal",
     "scrambledSub": "{name} kanali esət şifrə kərdə bıə. Qəbuləkərdədə BISS kodi bıdəyn ya co kanal bıvıjınən.",
-    "msgScrambledChannel": "Şifrə kərdə bıə kanal: {name}"
+    "msgScrambledChannel": "Şifrə kərdə bıə kanal: {name}",
+    "pipBtn": "Xırdə pəncərə",
+    "pipBtnTitle": "Xırdə pəncərədə video / PiP (P)",
+    "pipActiveTitle": "Xırdə pəncərə aktivə",
+    "pipActiveSub": "{name} kanali xırdə pəncərədə nımoyiş bedə",
+    "pipReturnBtn": "Oğardey bə əsosə pəncərə",
+    "pipUnsupported": "Xırdə pəncərə (PiP) ım brauzerədə dəstəklə nıbe",
+    "pipWaitVideo": "Zəhmət nıbo to video bino bıbu çəş bıkən",
+    "pipAlwaysOnTop": "Həmişə bəpe",
+    "pipAlwaysOnTopOn": "Bəpeədə təsbit bıə",
+    "pipAlwaysOnTopOff": "Ozod",
+    "closeBtn": "Bəstə"
   },
   "stbKeys": {
     "ProductName": "Məhsuli Nom",

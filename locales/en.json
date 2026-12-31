@@ -183,7 +183,18 @@
     "resetThemeBtn": "Reset",
     "scrambledTitle": "Scrambled Channel",
     "scrambledSub": "{name} is scrambled or encrypted right now. Enter the BISS/CA key on your receiver or choose another channel.",
-    "msgScrambledChannel": "Scrambled channel: {name}"
+    "msgScrambledChannel": "Scrambled channel: {name}",
+    "pipBtn": "Popup",
+    "pipBtnTitle": "Popup Video / Picture-in-Picture (P)",
+    "pipActiveTitle": "Popup Video Active",
+    "pipActiveSub": "{name} is playing in the floating window",
+    "pipReturnBtn": "Return to Window",
+    "pipUnsupported": "Popup video (Picture-in-Picture) is not supported in this browser",
+    "pipWaitVideo": "Wait for video playback to start before opening popup mode",
+    "pipAlwaysOnTop": "Always on Top",
+    "pipAlwaysOnTopOn": "Pinned on Top",
+    "pipAlwaysOnTopOff": "Not Pinned",
+    "closeBtn": "Close"
   },
   "stbKeys": {
     "ProductName": "Product Name",

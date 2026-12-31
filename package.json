@@ -1,6 +1,6 @@
 {
   "name": "gm-pcscreen",
-  "version": "2.5.1",
+  "version": "2.6.0",
   "description": "GM-PCScreen Satellite Live TV Receiver Client",
   "main": "electron-main.js",
   "scripts": {
@@ -33,6 +33,7 @@
       "electron-main.js",
       "server.js",
       "index.html",
+      "popup.html",
       "logo.png",
       "build/icon.png",
       "package.json",

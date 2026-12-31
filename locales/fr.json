@@ -183,7 +183,18 @@
     "resetThemeBtn": "Réinitialiser",
     "scrambledTitle": "Chaîne cryptée",
     "scrambledSub": "La chaîne {name} est actuellement cryptée. Saisissez la clé BISS sur votre récepteur ou choisissez une autre chaîne.",
-    "msgScrambledChannel": "Chaîne cryptée : {name}"
+    "msgScrambledChannel": "Chaîne cryptée : {name}",
+    "pipBtn": "Pop-up",
+    "pipBtnTitle": "Vidéo flottante / Incrustation (P)",
+    "pipActiveTitle": "Vidéo flottante active",
+    "pipActiveSub": "{name} est lu dans la fenêtre flottante",
+    "pipReturnBtn": "Revenir à la fenêtre",
+    "pipUnsupported": "La vidéo flottante (PiP) n’est pas prise en charge",
+    "pipWaitVideo": "Attendez le démarrage de la vidéo avant d’ouvrir le mode flottant",
+    "pipAlwaysOnTop": "Toujours au-dessus",
+    "pipAlwaysOnTopOn": "Épinglé au-dessus",
+    "pipAlwaysOnTopOff": "Non épinglé",
+    "closeBtn": "Fermer"
   },
   "stbKeys": {
     "ProductName": "Nom du produit",

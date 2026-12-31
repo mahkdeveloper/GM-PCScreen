@@ -183,7 +183,18 @@
     "resetThemeBtn": "وأگردان",
     "scrambledTitle": "کود‌بئن‌بؤسته شبکه",
     "scrambledSub": "{name} شبکه هسأ قوفل یا کود‌دار ایسه. گیرنده سر BISS کؤد أ وارد بکونین یا ایتا دئه شبکهˇ ویجین بکونین.",
-    "msgScrambledChannel": "کود‌دارˇ شبکه: {name}"
+    "msgScrambledChannel": "کود‌دارˇ شبکه: {name}",
+    "pipBtn": "شناورˇ پنجره",
+    "pipBtnTitle": "شناورˇ ویدئو / تاتایی دله تاتایی (P)",
+    "pipActiveTitle": "شناورˇ پنجره فعال ایسه",
+    "pipActiveSub": "{name} شبکه هسأ شناورˇ پنجره مئن پخش بؤ دره",
+    "pipReturnBtn": "واگردستن به اصلی پنجره",
+    "pipUnsupported": "شناورˇ ویدئو ای مرورگر مئن پشتیبانی نبه",
+    "pipWaitVideo": "صبر بکونین تا تصویر پخش ببون",
+    "pipAlwaysOnTop": "همیشه جؤر",
+    "pipAlwaysOnTopOn": "جؤر سنجاق ببؤسته",
+    "pipAlwaysOnTopOff": "آزاد",
+    "closeBtn": "دؤبؤستن"
   },
   "stbKeys": {
     "ProductName": "محصولˇ نوم",

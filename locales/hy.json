@@ -183,7 +183,18 @@
     "resetThemeBtn": "Վերակայել",
     "scrambledTitle": "Կոդավորված ալիք",
     "scrambledSub": "{name} ալիքը ներկայումս կոդավորված է։ Մուտքագրեք BISS բանալին ընդունիչում կամ ընտրեք այլ ալիք։",
-    "msgScrambledChannel": "Կոդավորված ալիք՝ {name}"
+    "msgScrambledChannel": "Կոդավորված ալիք՝ {name}",
+    "pipBtn": "Լողացող պատուհան",
+    "pipBtnTitle": "Ելնող վիդեո / Նկարը նկարում (P)",
+    "pipActiveTitle": "Լողացող վիդեոն ակտիվ է",
+    "pipActiveSub": "{name}-ը նվագարկվում է լողացող պատուհանում",
+    "pipReturnBtn": "Վերադառնալ պատուհան",
+    "pipUnsupported": "Այս դիտարկիչում ելնող վիդեոն չի աջակցվում",
+    "pipWaitVideo": "Սպասեք տեսանյութի մեկնարկին",
+    "pipAlwaysOnTop": "Միշտ վերևում",
+    "pipAlwaysOnTopOn": "Ամրացված է վերևում",
+    "pipAlwaysOnTopOff": "Ազատ",
+    "closeBtn": "Փակել"
   },
   "stbKeys": {
     "ProductName": "Արտադրանքի անվանում",

@@ -5,6 +5,8 @@ const { app, BrowserWindow, nativeImage, Menu, dialog } = require("electron");
 const { startServer, stopServer } = require("./server");
 
 let mainWindow = null;
+let popupWindow = null;
+let popupAlwaysOnTop = true;
 let isQuitting = false;
 
 const gotLock = app.requestSingleInstanceLock();
@@ -42,8 +44,71 @@ if (!gotLock) {
         if (s && (s.theme === "light" || s.theme === "dark")) savedTheme = s.theme;
       }
     } catch (_) {}
+
+    const popupController = {
+      isSupported: true,
+      open({ url, title, theme } = {}) {
+        if (popupWindow && !popupWindow.isDestroyed()) {
+          if (title) popupWindow.setTitle(title);
+          if (popupWindow.isMinimized()) popupWindow.restore();
+          popupWindow.show();
+          popupWindow.focus();
+          return { open: true, alwaysOnTop: popupAlwaysOnTop };
+        }
+        popupWindow = new BrowserWindow({
+          width: 512,
+          height: 288,
+          minWidth: 300,
+          minHeight: 170,
+          frame: false,
+          resizable: true,
+          alwaysOnTop: popupAlwaysOnTop,
+          title: title || "GM-PCScreen Popup",
+          backgroundColor: theme === "light" ? "#c2cad6" : "#101216",
+          autoHideMenuBar: true,
+          show: false,
+          icon: appIcon.isEmpty() ? undefined : appIcon,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+            sandbox: true,
+            backgroundThrottling: false,
+          },
+        });
+        popupWindow.setAlwaysOnTop(popupAlwaysOnTop, "floating");
+        popupWindow.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
+        popupWindow.once("ready-to-show", () => {
+          popupWindow?.show();
+        });
+        popupWindow.on("closed", () => {
+          popupWindow = null;
+          if (typeof popupController.onClosed === "function") {
+            popupController.onClosed();
+          }
+        });
+        if (url) popupWindow.loadURL(url);
+        return { open: true, alwaysOnTop: popupAlwaysOnTop };
+      },
+      close() {
+        if (popupWindow && !popupWindow.isDestroyed()) {
+          popupWindow.close();
+        }
+        return { open: false, alwaysOnTop: popupAlwaysOnTop };
+      },
+      setAlwaysOnTop(flag) {
+        popupAlwaysOnTop = typeof flag === "boolean" ? flag : !popupAlwaysOnTop;
+        if (popupWindow && !popupWindow.isDestroyed()) {
+          popupWindow.setAlwaysOnTop(popupAlwaysOnTop, "floating");
+        }
+        return { open: Boolean(popupWindow && !popupWindow.isDestroyed()), alwaysOnTop: popupAlwaysOnTop };
+      },
+      getState() {
+        return { open: Boolean(popupWindow && !popupWindow.isDestroyed()), alwaysOnTop: popupAlwaysOnTop };
+      },
+    };
+
     try {
-      ({ port } = await startServer({ port: 0, host: "127.0.0.1", settingsPath }));
+      ({ port } = await startServer({ port: 0, host: "127.0.0.1", settingsPath, popupController }));
     } catch (err) {
       dialog.showErrorBox("GM-PCScreen Startup Error", err.message);
       app.quit();
@@ -74,6 +139,9 @@ if (!gotLock) {
     });
     mainWindow.on("closed", () => {
       mainWindow = null;
+      if (popupWindow && !popupWindow.isDestroyed()) {
+        popupWindow.close();
+      }
     });
 
     await mainWindow.loadURL(`http://127.0.0.1:${port}/`);

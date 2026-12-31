@@ -183,7 +183,18 @@
     "resetThemeBtn": "Zurücksetzen",
     "scrambledTitle": "Verschlüsselter Sender",
     "scrambledSub": "{name} ist derzeit verschlüsselt. Geben Sie den BISS-Schlüssel am Receiver ein oder wählen Sie einen anderen Sender.",
-    "msgScrambledChannel": "Verschlüsselter Sender: {name}"
+    "msgScrambledChannel": "Verschlüsselter Sender: {name}",
+    "pipBtn": "Popup",
+    "pipBtnTitle": "Popup-Video / Bild-in-Bild (P)",
+    "pipActiveTitle": "Popup-Video aktiv",
+    "pipActiveSub": "{name} wird im schwebenden Fenster wiedergegeben",
+    "pipReturnBtn": "Zurück zum Fenster",
+    "pipUnsupported": "Popup-Video (Bild-in-Bild) wird in diesem Browser nicht unterstützt",
+    "pipWaitVideo": "Warten Sie auf den Videostart, bevor Sie den Popup-Modus öffnen",
+    "pipAlwaysOnTop": "Immer im Vordergrund",
+    "pipAlwaysOnTopOn": "Angepinnt",
+    "pipAlwaysOnTopOff": "Nicht angepinnt",
+    "closeBtn": "Schließen"
   },
   "stbKeys": {
     "ProductName": "Produktname",

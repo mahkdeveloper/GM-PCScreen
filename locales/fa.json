@@ -183,7 +183,18 @@
     "resetThemeBtn": "بازنشانی",
     "scrambledTitle": "شبکه کدگذاری‌شده",
     "scrambledSub": "شبکه {name} در حال حاضر کدگذاری‌شده است. کد BISS را روی گیرنده وارد کنید یا شبکه دیگری برگزینید.",
-    "msgScrambledChannel": "شبکه کدگذاری‌شده: {name}"
+    "msgScrambledChannel": "شبکه کدگذاری‌شده: {name}",
+    "pipBtn": "پنجره شناور",
+    "pipBtnTitle": "پخش در پنجره شناور / تصویر در تصویر (P)",
+    "pipActiveTitle": "پنجره شناور فعال است",
+    "pipActiveSub": "شبکه {name} در پنجره شناور در حال پخش است",
+    "pipReturnBtn": "بازگشت به پنجره اصلی",
+    "pipUnsupported": "پنجره شناور (تصویر در تصویر) در این مرورگر پشتیبانی نمی‌شود",
+    "pipWaitVideo": "لطفاً تا شروع پخش تصویر صبر کنید",
+    "pipAlwaysOnTop": "همیشه در بالا",
+    "pipAlwaysOnTopOn": "سنجاق‌شده در بالا",
+    "pipAlwaysOnTopOff": "آزاد",
+    "closeBtn": "بستن"
   },
   "stbKeys": {
     "ProductName": "نام محصول",

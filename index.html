@@ -1533,6 +1533,59 @@
       place-items: center;
     }
 
+    #tv-pip-overlay {
+      display: none;
+      position: absolute;
+      inset: 0;
+      z-index: 6;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      background: radial-gradient(circle at 50% 42%, var(--panel2) 0%, var(--panel) 60%, var(--bg) 100%);
+    }
+
+    #tv-pip-overlay.visible {
+      display: flex;
+    }
+
+    .pip-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      max-width: 340px;
+      padding: 22px 26px;
+      border-radius: var(--radius-xl);
+      background: var(--card);
+      border: 1px solid var(--border2);
+      box-shadow: var(--neu-out);
+    }
+
+    .pip-icon-ring {
+      width: 54px;
+      height: 54px;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      background: var(--accent-soft);
+      border: 1.5px solid var(--accent-border);
+      color: var(--accent-text);
+      box-shadow: 0 0 18px -2px var(--accent-glow);
+    }
+
+    .pip-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .pip-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
     #unmute-banner {
       display: none;
       position: absolute;
@@ -1919,8 +1972,14 @@
       position: relative;
       min-width: 0;
     }
-    .neu-picker-wrap.sat { flex: 1; }
-    .neu-picker-wrap.mode { flex-shrink: 0; }
+
+    .neu-picker-wrap.sat {
+      flex: 1;
+    }
+
+    .neu-picker-wrap.mode {
+      flex-shrink: 0;
+    }
 
     .neu-select-btn {
       width: 100%;
@@ -1941,18 +2000,22 @@
       text-align: start;
       transition: all var(--transition-fast);
     }
+
     .neu-select-btn:hover,
     .neu-picker-wrap.open .neu-select-btn {
       border-color: var(--accent-border);
       color: var(--accent-text);
     }
+
     .neu-select-btn:active {
       box-shadow: var(--neu-press);
     }
+
     .neu-picker-wrap.open .dev-pill-caret {
       transform: rotate(180deg);
       color: var(--accent-text);
     }
+
     .neu-select-inner {
       min-width: 0;
       flex: 1;
@@ -1960,6 +2023,7 @@
       align-items: center;
       gap: 6px;
     }
+
     .neu-select-label {
       min-width: 0;
       flex: 1;
@@ -1984,6 +2048,7 @@
       z-index: 48;
       flex-direction: column;
     }
+
     .neu-popover.up {
       top: auto;
       bottom: calc(100% + 10px);
@@ -1991,7 +2056,10 @@
       inset-inline-end: 0;
       width: 248px;
     }
-    .neu-popover.open { display: flex; }
+
+    .neu-popover.open {
+      display: flex;
+    }
 
     .neu-popover-head {
       padding: 9px 12px;
@@ -2003,6 +2071,7 @@
       text-transform: uppercase;
       color: var(--accent-text);
     }
+
     .neu-popover-list {
       max-height: min(340px, 54vh);
       overflow-y: auto;
@@ -2011,11 +2080,16 @@
       flex-direction: column;
       gap: 7px;
     }
-    .neu-popover-list::-webkit-scrollbar { width: 6px; }
+
+    .neu-popover-list::-webkit-scrollbar {
+      width: 6px;
+    }
+
     .neu-popover-list::-webkit-scrollbar-thumb {
       background: var(--scroll-thumb);
       border-radius: 4px;
     }
+
     .neu-opt {
       width: 100%;
       display: flex;
@@ -2032,18 +2106,22 @@
       cursor: pointer;
       transition: all var(--transition-fast);
     }
+
     .neu-opt:hover {
       background: var(--cardHov);
       border-color: var(--accent-border);
     }
+
     .neu-opt:active {
       box-shadow: var(--neu-press);
     }
+
     .neu-opt.active {
       background: var(--card);
       border-color: var(--accent-border);
       box-shadow: var(--neu-in), 0 0 0 1px var(--accent-soft);
     }
+
     .neu-opt-name {
       min-width: 0;
       flex: 1;
@@ -2054,6 +2132,7 @@
       overflow: hidden;
       text-overflow: ellipsis;
     }
+
     .neu-opt-badge {
       font-family: var(--mono);
       font-size: 10px;
@@ -2066,6 +2145,7 @@
       box-shadow: var(--neu-in);
       flex-shrink: 0;
     }
+
     .neu-opt.active .neu-opt-badge {
       background: var(--accent-soft);
       color: var(--accent-text);
@@ -3299,6 +3379,28 @@
             <span data-i18n="unmuteAudio">Click to Unmute Audio</span>
           </button>
 
+          <!-- Popup Video / PiP Active Overlay -->
+          <div id="tv-pip-overlay" aria-live="polite">
+            <div class="pip-card">
+              <div class="pip-icon-ring" aria-hidden="true">
+                <svg class="icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="4" width="20" height="16" rx="2" />
+                  <rect x="11" y="11" width="9" height="7" rx="1.5" />
+                </svg>
+              </div>
+              <div class="pip-title" data-i18n="pipActiveTitle">Popup Video Active</div>
+              <div class="pip-sub" id="pip-sub" data-i18n="pipActiveSub">Playing in the floating window</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:4px;">
+                <button class="btn-pill primary" onclick="returnFromPopup()" data-i18n="pipReturnBtn">Return to
+                  Window</button>
+                <button class="btn-pill" id="btn-pip-aot" onclick="togglePopupAlwaysOnTop()" hidden>
+                  <span id="pip-aot-label">Always on Top</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           <!-- EPG Overlay -->
           <div id="tv-epg-overlay" role="dialog" aria-label="EPG" ondblclick="event.stopPropagation()"
             onmousedown="event.stopPropagation()" onclick="event.stopPropagation()">
@@ -3373,6 +3475,16 @@
                 data-i18n-title="muteTitle" title="Mute / Unmute (M)"></button>
               <input id="vol-slider" type="range" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)">
             </div>
+
+            <button class="ctrl-btn" id="btn-pip" onclick="togglePictureInPicture()" disabled
+              data-i18n-title="pipBtnTitle" title="Popup Video / Picture-in-Picture (P)" aria-pressed="false">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="2" y="4" width="20" height="16" rx="2" />
+                <rect x="11" y="11" width="9" height="7" rx="1.5" fill="currentColor" fill-opacity="0.25" />
+              </svg>
+              <span data-i18n="pipBtn">Popup</span>
+            </button>
 
             <button class="ctrl-btn" onclick="toggleFullscreen()" data-i18n-title="fullscreenTitle"
               title="Fullscreen (F)">
@@ -3801,6 +3913,10 @@
     let _fallbackStage = 0;
     let _playWatchdog = null;
     let _externalSwitchTargetSid = null;
+    let _resumePipOnMeta = false;
+    let _resumePipTimer = null;
+    let _popupWindowActive = false;
+    let _popupAlwaysOnTop = true;
 
     // ── Theme & Customizable Color Palette Engine ────────────────────────────────
     const DEFAULT_THEME_MODE = "dark";
@@ -3916,6 +4032,10 @@
       root.style.setProperty("--accent-focus", focusColor);
 
       renderThemeControls();
+      if (_popupWindowActive && capabilities.electron) {
+        const ch = _watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null;
+        openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream").catch(() => { });
+      }
 
       if (persist) {
         try {
@@ -4189,6 +4309,10 @@
       }
 
       applyTranslations();
+      if (_popupWindowActive && capabilities.electron) {
+        const ch = _watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null;
+        openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream").catch(() => { });
+      }
     }
 
     function applyTranslations() {
@@ -4212,6 +4336,7 @@
       }
 
       updatePlayPauseIcon();
+      syncPipUi();
       renderDiscoveredDevices();
       renderModeDropdown();
 
@@ -4297,6 +4422,9 @@
           verEl.hidden = false;
         }
         document.title = `GM-PCScreen v${capabilities.version}`;
+      }
+      if (typeof capabilities?.alwaysOnTop === "boolean") {
+        _popupAlwaysOnTop = capabilities.alwaysOnTop;
       }
 
       if (!capabilities.ffmpeg) {
@@ -4596,6 +4724,22 @@
         const { elapsed } = JSON.parse(e.data);
         setPlayerMsg(t("msgDishLocked", { secs: Math.round(elapsed / 1000) }));
       });
+      sseSource.addEventListener("popup-always-on-top", e => {
+        const data = JSON.parse(e.data || "{}");
+        _popupAlwaysOnTop = Boolean(data.alwaysOnTop);
+        syncPipUi();
+      });
+      sseSource.addEventListener("popup-closed", () => {
+        if (!_popupWindowActive) return;
+        _popupWindowActive = false;
+        syncPipUi();
+        if (_watchingSid && _watchingResult) {
+          const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+          if (ch) {
+            attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, _activeMode), ch, _activeMode);
+          }
+        }
+      });
 
       try {
         const resp = await fetch("/api/fetch", {
@@ -4775,6 +4919,7 @@
     // ── TV Now-Playing Poll ───────────────────────────────────────────────────────
     let _extWaitTimer = null;
     let _lastExtSyncSid = null;
+    let _lastStreamStatus = null;
 
     function syncRemoteUiOnly(newSid, newCh) {
       const targetCh = allChannels.find(c => c.ServiceID === newSid) || newCh;
@@ -4798,6 +4943,7 @@
         const stRes = await fetch("/api/stream/status");
         if (!stRes.ok) return false;
         const st = await stRes.json();
+        _lastStreamStatus = st;
         if (st.externalChannelChangePending && st.newServiceId) {
           if (tsPlayer) destroyWebPlayer();
           const targetCh = syncRemoteUiOnly(st.newServiceId, st.newChannel);
@@ -5219,6 +5365,16 @@
       const ch = allChannels.find(c => c.ServiceID === _watchingSid);
       const mode = getPreferredMode(ch);
       _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
+      if (_popupWindowActive && capabilities.electron && !ch?.Radio) {
+        _activeMode = mode;
+        openElectronPopup(ch, mode, _watchingResult.streamUrl);
+        return;
+      }
+      if (document.pictureInPictureElement === videoEl) {
+        _resumePipOnMeta = true;
+        if (_resumePipTimer) clearTimeout(_resumePipTimer);
+        _resumePipTimer = setTimeout(() => { _resumePipOnMeta = false; }, 12000);
+      }
       attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, mode), ch, mode);
     }
 
@@ -5255,6 +5411,11 @@
           ? t("msgStartingIndep", { name: ch.ServiceName })
           : t("msgTuning", { name: ch.ServiceName })));
 
+      if (document.pictureInPictureElement === videoEl) {
+        _resumePipOnMeta = true;
+        if (_resumePipTimer) clearTimeout(_resumePipTimer);
+        _resumePipTimer = setTimeout(() => { _resumePipOnMeta = false; }, 12000);
+      }
       destroyWebPlayer();
 
       try {
@@ -5301,9 +5462,12 @@
         });
 
         document.getElementById("btn-playpause").disabled = false;
+        document.getElementById("btn-pip").disabled = Boolean(ch?.Radio);
         document.getElementById("btn-epg").disabled = false;
         document.getElementById("btn-vlc").disabled = false;
         document.getElementById("btn-stop").disabled = false;
+        updateMediaSession(ch);
+        syncPipUi();
 
         if (_epgServiceId !== ch.ServiceID) {
           _epgData = null;
@@ -5318,7 +5482,17 @@
 
         const mode = getPreferredMode(ch);
         _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
-        attachWebPlayer(buildStreamUrlWithMode(result.streamUrl, mode), ch, mode);
+        if (_popupWindowActive && capabilities.electron && !ch?.Radio) {
+          _activeMode = mode;
+          await openElectronPopup(ch, mode, result.streamUrl);
+          if (_streamHealthTimer) clearInterval(_streamHealthTimer);
+          _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
+        } else {
+          if (_popupWindowActive && ch?.Radio) {
+            await exitPictureInPictureSafe();
+          }
+          attachWebPlayer(buildStreamUrlWithMode(result.streamUrl, mode), ch, mode);
+        }
 
       } catch (e) {
         const msg = t("msgPlayFailed", { err: e.message });
@@ -5426,13 +5600,14 @@
       });
 
       // Watchdog: handle auto-fallback stages cleanly, then keep trying to buffer in the final stage
-      // (e.g. weak/scrambled video in transcode) before timing out into the Weak Signal overlay.
-      const FINAL_BUFFER_TIMEOUT_MS = 12000;
+      // before timing out into the Weak Signal overlay.
+      const FINAL_BUFFER_TIMEOUT_MS = 22000;
+      const ACTIVE_TRANSCODE_TIMEOUT_MS = 30000;
       let lastWatchdogTime = Number(videoEl.currentTime || 0);
-      let stallStartedAt = Date.now();
+      let stallStartedAt = null;
       let watchdogChecks = 0;
 
-      const scheduleWatchdog = (delayMs = 4800) => {
+      const scheduleWatchdog = (delayMs = 7000) => {
         if (_playWatchdog) clearTimeout(_playWatchdog);
         _playWatchdog = setTimeout(async () => {
           if (tsPlayer !== player) return;
@@ -5471,14 +5646,16 @@
           }
 
           if (!stallStartedAt) stallStartedAt = Date.now();
-          if (Date.now() - stallStartedAt >= FINAL_BUFFER_TIMEOUT_MS) {
+          const hasLiveEncodedOutput = Boolean(_lastStreamStatus?.receivingPackets && (_lastStreamStatus?.transcodeBytesOut || 0) > 0);
+          const effectiveTimeoutMs = hasLiveEncodedOutput ? ACTIVE_TRANSCODE_TIMEOUT_MS : FINAL_BUFFER_TIMEOUT_MS;
+          if (Date.now() - stallStartedAt >= effectiveTimeoutMs) {
             await handleWeakSignal(ch?.ServiceName);
             return;
           }
           scheduleWatchdog(2500);
         }, delayMs);
       };
-      scheduleWatchdog(4800);
+      scheduleWatchdog(7000);
 
       if (_streamHealthTimer) clearInterval(_streamHealthTimer);
       _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
@@ -5642,6 +5819,178 @@
       else document.exitFullscreen?.();
     }
 
+    function updateMediaSession(ch) {
+      if (!("mediaSession" in navigator)) return;
+      try {
+        if (!ch) {
+          navigator.mediaSession.metadata = null;
+          return;
+        }
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: ch.ServiceName || t("unknown"),
+          artist: ch._satName || "GM-PCScreen",
+          artwork: [{ src: "/logo.png", sizes: "512x512", type: "image/png" }],
+        });
+        navigator.mediaSession.setActionHandler("play", () => { if (videoEl.paused) togglePlayPause(); });
+        navigator.mediaSession.setActionHandler("pause", () => { if (!videoEl.paused) togglePlayPause(); });
+        navigator.mediaSession.setActionHandler("previoustrack", () => { stepChannel(-1); });
+        navigator.mediaSession.setActionHandler("nexttrack", () => { stepChannel(1); });
+      } catch (_) { }
+    }
+
+    function syncPipUi() {
+      const btn = document.getElementById("btn-pip");
+      const overlay = document.getElementById("tv-pip-overlay");
+      const subEl = document.getElementById("pip-sub");
+      const aotBtn = document.getElementById("btn-pip-aot");
+      const aotLbl = document.getElementById("pip-aot-label");
+      const active = capabilities.electron ? _popupWindowActive : (document.pictureInPictureElement === videoEl);
+      const ch = _watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null;
+      if (btn) {
+        btn.disabled = !_watchingSid || Boolean(ch?.Radio);
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", active ? "true" : "false");
+      }
+      if (overlay) {
+        overlay.classList.toggle("visible", active && Boolean(_watchingSid));
+      }
+      if (subEl) {
+        subEl.textContent = t("pipActiveSub", { name: ch?.ServiceName || t("unknown") });
+      }
+      if (aotBtn && aotLbl) {
+        aotBtn.hidden = !(capabilities.electron && active);
+        aotBtn.classList.toggle("active", _popupAlwaysOnTop);
+        aotLbl.textContent = _popupAlwaysOnTop ? t("pipAlwaysOnTopOn") : t("pipAlwaysOnTopOff");
+      }
+    }
+
+    async function openElectronPopup(ch, mode, streamUrl) {
+      const resp = await fetch("/api/popup/open", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          serviceId: ch?.ServiceID || _watchingSid,
+          streamUrl,
+          mode,
+          channelName: ch?.ServiceName || "",
+          satName: ch?._satName || "",
+          volume: videoEl.volume,
+          muted: videoEl.muted,
+          lang: _currentLang,
+          theme: _themeMode,
+          accent: _accentColor,
+        }),
+      });
+      if (resp.ok) {
+        const data = await resp.json();
+        _popupAlwaysOnTop = Boolean(data.alwaysOnTop);
+        _popupWindowActive = true;
+      }
+      syncPipUi();
+      return resp.ok;
+    }
+
+    async function togglePopupAlwaysOnTop() {
+      if (!capabilities.electron) return;
+      try {
+        const res = await fetch("/api/popup/always-on-top", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({}),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          _popupAlwaysOnTop = Boolean(data.alwaysOnTop);
+          syncPipUi();
+        }
+      } catch (_) { }
+    }
+
+    async function exitPictureInPictureSafe() {
+      _resumePipOnMeta = false;
+      if (_resumePipTimer) { clearTimeout(_resumePipTimer); _resumePipTimer = null; }
+      if (_popupWindowActive && capabilities.electron) {
+        _popupWindowActive = false;
+        try { await fetch("/api/popup/close", { method: "POST" }); } catch (_) { }
+      }
+      if (document.pictureInPictureElement === videoEl) {
+        try { await document.exitPictureInPicture(); } catch (_) { }
+      }
+      syncPipUi();
+    }
+
+    async function returnFromPopup() {
+      const wasElectronPopup = _popupWindowActive && capabilities.electron;
+      await exitPictureInPictureSafe();
+      if (wasElectronPopup && _watchingSid && _watchingResult) {
+        const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+        if (ch) attachWebPlayer(buildStreamUrlWithMode(_watchingResult.streamUrl, _activeMode), ch, _activeMode);
+      }
+    }
+
+    async function togglePictureInPicture() {
+      if (!_watchingSid) return;
+      const ch = allChannels.find(c => c.ServiceID === _watchingSid);
+      if (ch?.Radio) return;
+
+      if (capabilities.electron) {
+        if (_popupWindowActive) {
+          await returnFromPopup();
+          return;
+        }
+        if (videoEl.readyState < 1 || videoEl.videoWidth === 0) {
+          setPlayerMsg(t("pipWaitVideo"), true);
+          return;
+        }
+        if (document.fullscreenElement) {
+          await document.exitFullscreen().catch(() => { });
+        }
+        const ok = await openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream");
+        if (ok) {
+          destroyWebPlayer();
+          if (_streamHealthTimer) clearInterval(_streamHealthTimer);
+          _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
+          syncPipUi();
+        }
+        return;
+      }
+
+      if (!document.pictureInPictureEnabled || typeof videoEl.requestPictureInPicture !== "function") {
+        setPlayerMsg(t("pipUnsupported"), true);
+        return;
+      }
+      if (document.pictureInPictureElement === videoEl) {
+        await exitPictureInPictureSafe();
+        return;
+      }
+      if (videoEl.readyState < 1 || videoEl.videoWidth === 0) {
+        setPlayerMsg(t("pipWaitVideo"), true);
+        return;
+      }
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen().catch(() => { });
+        }
+        await videoEl.requestPictureInPicture();
+        syncPipUi();
+      } catch (err) {
+        setPlayerMsg(t("msgError", { err: err.message }), true);
+      }
+    }
+
+    videoEl.addEventListener("enterpictureinpicture", syncPipUi);
+    videoEl.addEventListener("leavepictureinpicture", syncPipUi);
+    videoEl.addEventListener("loadedmetadata", () => {
+      syncPipUi();
+      if (_resumePipOnMeta && videoEl.videoWidth > 0 && document.pictureInPictureElement !== videoEl) {
+        _resumePipOnMeta = false;
+        if (_resumePipTimer) { clearTimeout(_resumePipTimer); _resumePipTimer = null; }
+        videoEl.requestPictureInPicture().then(syncPipUi).catch(() => { });
+      }
+    });
+    videoEl.addEventListener("resize", syncPipUi);
+    videoEl.addEventListener("emptied", syncPipUi);
+
     videoEl.addEventListener("dblclick", () => {
       if (!_watchingSid || !document.getElementById("tv-standby").classList.contains("hidden")) return;
       if (document.fullscreenElement || !videoEl.paused) {
@@ -5671,6 +6020,8 @@
       if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
       _lastExtSyncSid = null;
       _externalSwitchTargetSid = null;
+      await exitPictureInPictureSafe();
+      updateMediaSession(null);
       destroyWebPlayer();
       hideOsdImmediate();
       _watchingSid = null;
@@ -5680,6 +6031,8 @@
 
       document.getElementById("btn-playpause").disabled = true;
       updatePlayPauseIcon();
+      document.getElementById("btn-pip").disabled = true;
+      syncPipUi();
       document.getElementById("btn-epg").disabled = true;
       closeEpgOverlay();
       _epgData = null;
@@ -5756,6 +6109,8 @@
       if (_extWaitTimer) { clearTimeout(_extWaitTimer); _extWaitTimer = null; }
       _lastExtSyncSid = null;
       _externalSwitchTargetSid = null;
+      await exitPictureInPictureSafe();
+      updateMediaSession(null);
       destroyWebPlayer();
       hideOsdImmediate();
       _watchingSid = null;
@@ -5765,6 +6120,8 @@
 
       document.getElementById("btn-playpause").disabled = true;
       updatePlayPauseIcon();
+      document.getElementById("btn-pip").disabled = true;
+      syncPipUi();
       document.getElementById("btn-epg").disabled = true;
       closeEpgOverlay();
       _epgData = null;
@@ -5787,6 +6144,8 @@
       const failedCh = allChannels.find(c => c.ServiceID === failedSid) ||
         (channelName || failedSid ? { ServiceID: failedSid, ServiceName: channelName || t("unknown") } : null);
 
+      await exitPictureInPictureSafe();
+      updateMediaSession(null);
       destroyWebPlayer();
       hideOsdImmediate();
       _watchingSid = null;
@@ -5796,6 +6155,8 @@
 
       document.getElementById("btn-playpause").disabled = true;
       updatePlayPauseIcon();
+      document.getElementById("btn-pip").disabled = true;
+      syncPipUi();
       document.getElementById("btn-epg").disabled = true;
       closeEpgOverlay();
       _epgData = null;
@@ -5849,6 +6210,8 @@
       if (sseSource) { sseSource.close(); sseSource = null; }
       stopPolling();
       stopKeepalive();
+      exitPictureInPictureSafe();
+      updateMediaSession(null);
       destroyWebPlayer();
       hideOsdImmediate();
       closeInfoModal();
@@ -5890,6 +6253,8 @@
       document.getElementById("btn-next").disabled = true;
       document.getElementById("btn-playpause").disabled = true;
       updatePlayPauseIcon();
+      document.getElementById("btn-pip").disabled = true;
+      syncPipUi();
       document.getElementById("btn-epg").disabled = true;
       closeEpgOverlay();
       _epgData = null;
@@ -5968,6 +6333,7 @@
       }
       if (e.key === "/") { e.preventDefault(); document.getElementById("filter-input").focus(); }
       else if (e.key === "f" || e.key === "F") toggleFullscreen();
+      else if (e.key === "p" || e.key === "P") togglePictureInPicture();
       else if (e.key === "m" || e.key === "M") toggleMute();
       else if (e.key === "r" || e.key === "R") { if (_connectedHost) toggleRemoteDrawer(); }
       else if (e.key === "e" || e.key === "E") { if (_watchingSid) toggleEpgOverlay(); }

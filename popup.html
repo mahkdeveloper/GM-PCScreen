@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GM-PCScreen Popup</title>
+<link rel="icon" type="image/png" href="/logo.png">
+<script>
+try {
+  const t = localStorage.getItem("gm-pcscreen-theme");
+  document.documentElement.dataset.theme = (t === "light" || t === "dark") ? t : "dark";
+} catch (_) {
+  document.documentElement.dataset.theme = "dark";
+}
+</script>
+<script src="/vendor/mpegts.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root,
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #101216;
+    --panel: #24282f;
+    --panel2: #292e36;
+    --card: #262b33;
+    --surface-hi: #2d323b;
+    --surface-lo: #1e2228;
+    --surface-inset: #171a1f;
+    --popover-bg: rgba(32, 36, 44, 0.96);
+    --text: #f2f5fa;
+    --muted: #a3acba;
+    --border: rgba(255, 255, 255, 0.08);
+    --border2: rgba(255, 255, 255, 0.16);
+    --hairline: rgba(255, 255, 255, 0.07);
+    --neu-out-sm: 4px 4px 10px rgba(8, 10, 13, 0.66), -3px -3px 8px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.045);
+    --neu-in: inset 3px 3px 7px rgba(8, 10, 13, 0.78), inset -2px -2px 6px rgba(255, 255, 255, 0.04);
+    --neu-modal: 16px 16px 40px rgba(5, 7, 10, 0.85), -8px -8px 24px rgba(255, 255, 255, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    --accent: #06b6d4;
+    --accent-hi: #22d3ee;
+    --accent-lo: #0891b2;
+    --accent-contrast: #06131a;
+    --accent-text: #67e8f9;
+    --accent-soft: rgba(6, 182, 212, 0.18);
+    --accent-border: rgba(6, 182, 212, 0.50);
+    --accent-glow: rgba(6, 182, 212, 0.36);
+    --red: #ef4444;
+    --redBg: rgba(239, 68, 68, 0.16);
+    --redText: #fca5a5;
+    --redBorder: rgba(239, 68, 68, 0.42);
+    --sans: "Segoe UI", "Vazirmatn", "Noto Sans Arabic", Tahoma, system-ui, -apple-system, sans-serif;
+    --mono: "Cascadia Mono", "Consolas", monospace;
+  }
+
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: #14171c;
+    --panel: #c9d1dc;
+    --panel2: #d1d8e2;
+    --card: #c7cfd9;
+    --surface-hi: #d5dce6;
+    --surface-lo: #b6bfcd;
+    --surface-inset: #b8c1cf;
+    --popover-bg: rgba(204, 211, 222, 0.97);
+    --text: #111822;
+    --muted: #2c3b4e;
+    --border: rgba(42, 54, 72, 0.14);
+    --border2: rgba(30, 42, 58, 0.22);
+    --hairline: rgba(20, 30, 44, 0.10);
+    --neu-out-sm: 3px 3px 8px rgba(96, 110, 130, 0.42), -2px -2px 5px rgba(255, 255, 255, 0.34), inset 1px 1px 1px rgba(255, 255, 255, 0.32), inset -1px -1px 2px rgba(78, 92, 114, 0.22);
+    --neu-in: inset 3px 3px 7px rgba(104, 117, 138, 0.46), inset -3px -3px 7px rgba(255, 255, 255, 0.22);
+    --neu-modal: 14px 14px 34px rgba(84, 98, 118, 0.48), -9px -9px 22px rgba(255, 255, 255, 0.48);
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #000;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+    user-select: none;
+    -webkit-app-region: no-drag;
+  }
+
+  #stage {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #000;
+    overflow: hidden;
+    -webkit-app-region: no-drag;
+  }
+
+  #popup-video {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    background: #000;
+    display: block;
+    -webkit-app-region: no-drag;
+  }
+
+  /* Hover-reveal top & bottom bars */
+  .popup-topbar,
+  .popup-bottombar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.18s ease;
+    z-index: 10;
+  }
+
+  .popup-topbar {
+    top: 0;
+    background: linear-gradient(to bottom, rgba(10, 12, 16, 0.86) 0%, rgba(10, 12, 16, 0) 100%);
+  }
+
+  .popup-bottombar {
+    bottom: 0;
+    background: linear-gradient(to top, rgba(10, 12, 16, 0.86) 0%, rgba(10, 12, 16, 0) 100%);
+  }
+
+  #stage:hover .popup-topbar,
+  #stage:hover .popup-bottombar,
+  #stage.menu-open .popup-topbar,
+  #stage.menu-open .popup-bottombar {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .popup-drag {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 6px;
+    cursor: move;
+    -webkit-app-region: drag;
+  }
+
+  .popup-logo {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    object-fit: cover;
+    border: 1px solid var(--accent-border);
+    flex-shrink: 0;
+  }
+
+  .popup-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #f8fafc;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+  }
+
+  .popup-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+    -webkit-app-region: no-drag;
+  }
+
+  .p-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(24, 28, 36, 0.82);
+    color: #f1f5f9;
+    font-family: var(--sans);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    -webkit-app-region: no-drag;
+    transition: all 0.14s ease;
+  }
+
+  .p-btn:hover {
+    border-color: var(--accent-border);
+    color: #ffffff;
+  }
+
+  .p-btn.icon-only {
+    width: 28px;
+    padding: 0;
+  }
+
+  .p-btn.active {
+    background: linear-gradient(145deg, var(--accent-hi), var(--accent-lo));
+    border-color: var(--accent-border);
+    color: var(--accent-contrast);
+    box-shadow: 0 0 12px var(--accent-glow);
+  }
+
+  .p-btn.danger:hover {
+    background: var(--red);
+    border-color: var(--red);
+    color: #fff;
+  }
+
+  .icon {
+    width: 14px;
+    height: 14px;
+    flex-shrink: 0;
+  }
+
+  .vol-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #popup-vol {
+    --vol-pct: 100%;
+    width: 74px;
+    height: 6px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: rgba(255, 255, 255, 0.18);
+    background-image: linear-gradient(to right, var(--accent) 0%, var(--accent-hi) 100%);
+    background-size: var(--vol-pct) 100%;
+    background-repeat: no-repeat;
+    background-position: left center;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+  }
+
+  [dir="rtl"] #popup-vol {
+    background-image: linear-gradient(to left, var(--accent) 0%, var(--accent-hi) 100%);
+    background-position: right center;
+  }
+
+  #popup-vol::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: linear-gradient(145deg, var(--accent-hi), var(--accent-lo));
+    border: 1.5px solid #0f172a;
+    box-shadow: 0 1px 6px var(--accent-glow);
+    cursor: pointer;
+  }
+
+  /* Custom Neumorphic Right-Click Context Menu */
+  #ctx-menu {
+    display: none;
+    position: fixed;
+    min-width: 196px;
+    max-width: calc(100vw - 12px);
+    padding: 6px;
+    border-radius: 13px;
+    background: var(--popover-bg);
+    border: 1px solid var(--border2);
+    box-shadow: var(--neu-modal);
+    backdrop-filter: blur(12px);
+    z-index: 50;
+    flex-direction: column;
+    gap: 4px;
+    -webkit-app-region: no-drag;
+  }
+
+  #ctx-menu.open {
+    display: flex;
+  }
+
+  .ctx-item {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 10px;
+    border-radius: 9px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--text);
+    font-family: var(--sans);
+    font-size: 12px;
+    font-weight: 600;
+    text-align: start;
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+
+  .ctx-item:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent-border);
+  }
+
+  .ctx-item.checked .ctx-check {
+    background: var(--accent);
+    border-color: var(--accent-hi);
+    color: var(--accent-contrast);
+    box-shadow: 0 0 8px var(--accent-glow);
+  }
+
+  .ctx-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .ctx-check {
+    width: 16px;
+    height: 16px;
+    border-radius: 5px;
+    border: 1px solid var(--border2);
+    background: var(--surface-inset);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+
+  .ctx-sep {
+    height: 1px;
+    background: var(--hairline);
+    margin: 2px 4px;
+  }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <video id="popup-video" autoplay playsinline></video>
+
+    <div class="popup-topbar">
+      <div class="popup-drag" id="popup-drag">
+        <img src="/logo.png" alt="" class="popup-logo">
+        <span class="popup-title" id="popup-title">GM-PCScreen</span>
+      </div>
+      <div class="popup-actions">
+        <button class="p-btn icon-only active" id="btn-pin" onclick="toggleAlwaysOnTop()" title="Always on Top (T)" aria-pressed="true">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 17v5" />
+            <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" />
+          </svg>
+        </button>
+        <button class="p-btn" id="btn-return" onclick="closePopupWindow()" title="Return to Window (P)">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="15 3 21 3 21 9" />
+            <polyline points="9 21 3 21 3 15" />
+            <line x1="21" y1="3" x2="14" y2="10" />
+            <line x1="3" y1="21" x2="10" y2="14" />
+          </svg>
+          <span id="lbl-return">Return</span>
+        </button>
+        <button class="p-btn icon-only danger" id="btn-close" onclick="closePopupWindow()" title="Close">✕</button>
+      </div>
+    </div>
+
+    <div class="popup-bottombar">
+      <div class="vol-group">
+        <button class="p-btn icon-only" id="btn-pp" onclick="togglePlayPause()" title="Play / Pause"></button>
+        <button class="p-btn icon-only" id="btn-mute" onclick="toggleMute()" title="Mute / Unmute (M)"></button>
+        <input id="popup-vol" type="range" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)">
+      </div>
+      <button class="p-btn active" id="pin-pill" onclick="toggleAlwaysOnTop()" title="Toggle Always on Top (T)">
+        <span id="pin-pill-text">Always on Top</span>
+      </button>
+    </div>
+
+    <div id="ctx-menu" role="menu">
+      <button type="button" role="menuitemcheckbox" class="ctx-item checked" id="ctx-aot" aria-checked="true" onclick="ctxToggleAlwaysOnTop()">
+        <span class="ctx-left">
+          <span class="ctx-check" id="ctx-aot-check">✓</span>
+          <span id="ctx-aot-label">Always on Top</span>
+        </span>
+      </button>
+      <div class="ctx-sep"></div>
+      <button type="button" role="menuitem" class="ctx-item" id="ctx-pp" onclick="ctxPlayPause()">
+        <span id="ctx-pp-label">Pause</span>
+      </button>
+      <button type="button" role="menuitem" class="ctx-item" id="ctx-mute" onclick="ctxMute()">
+        <span id="ctx-mute-label">Mute</span>
+      </button>
+      <div class="ctx-sep"></div>
+      <button type="button" role="menuitem" class="ctx-item" id="ctx-return" onclick="closePopupWindow()">
+        <span id="ctx-return-label">Return to Window</span>
+      </button>
+    </div>
+  </div>
+
+<script>
+const videoEl = document.getElementById("popup-video");
+let tsPlayer = null;
+let _state = null;
+let _alwaysOnTop = true;
+let _strings = {};
+
+const ICONS = {
+  play: `<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
+  pause: `<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>`,
+  volOn: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`,
+  volOff: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
+};
+
+function t(k, fb) { return _strings[k] || fb || k; }
+
+function hexToRgb(hex) {
+  const m = String(hex || "").trim().match(/^#?([0-9a-fA-F]{6})$/);
+  if (!m) return [6, 182, 212];
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+function rgbToHex([r, g, b]) {
+  return "#" + [r, g, b].map(v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("");
+}
+function mixRgb(a, b, ratio) {
+  return [a[0] + (b[0] - a[0]) * ratio, a[1] + (b[1] - a[1]) * ratio, a[2] + (b[2] - a[2]) * ratio];
+}
+
+function applyAppearance(theme, accent) {
+  const mode = theme === "light" ? "light" : "dark";
+  document.documentElement.dataset.theme = mode;
+  const base = hexToRgb(accent || "#06b6d4");
+  const hi = rgbToHex(mixRgb(base, [255, 255, 255], 0.16));
+  const lo = rgbToHex(mixRgb(base, [0, 0, 0], 0.22));
+  const root = document.documentElement.style;
+  root.setProperty("--accent", accent || "#06b6d4");
+  root.setProperty("--accent-hi", hi);
+  root.setProperty("--accent-lo", lo);
+  root.setProperty("--accent-soft", `rgba(${base[0]}, ${base[1]}, ${base[2]}, ${mode === "light" ? 0.14 : 0.18})`);
+  root.setProperty("--accent-border", `rgba(${base[0]}, ${base[1]}, ${base[2]}, ${mode === "light" ? 0.44 : 0.50})`);
+  root.setProperty("--accent-glow", `rgba(${base[0]}, ${base[1]}, ${base[2]}, ${mode === "light" ? 0.28 : 0.36})`);
+}
+
+async function loadLocale(lang) {
+  try {
+    const res = await fetch(`/locales/${encodeURIComponent(lang || "en")}.json`);
+    if (res.ok) {
+      const data = await res.json();
+      _strings = data.strings || {};
+      document.documentElement.lang = lang || "en";
+      document.documentElement.dir = data?.meta?.dir === "rtl" ? "rtl" : "ltr";
+    }
+  } catch (_) {}
+  syncLabels();
+}
+
+function syncLabels() {
+  document.getElementById("lbl-return").textContent = t("pipReturnBtn", "Return to Window");
+  document.getElementById("ctx-aot-label").textContent = t("pipAlwaysOnTop", "Always on Top");
+  document.getElementById("ctx-return-label").textContent = t("pipReturnBtn", "Return to Window");
+  document.getElementById("btn-close").title = t("closeBtn", "Close");
+  syncAlwaysOnTopUi();
+  syncPlayMuteUi();
+}
+
+function syncAlwaysOnTopUi() {
+  const on = Boolean(_alwaysOnTop);
+  const pinBtn = document.getElementById("btn-pin");
+  const pill = document.getElementById("pin-pill");
+  const pillText = document.getElementById("pin-pill-text");
+  const ctxAot = document.getElementById("ctx-aot");
+  const ctxCheck = document.getElementById("ctx-aot-check");
+  if (pinBtn) {
+    pinBtn.classList.toggle("active", on);
+    pinBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    pinBtn.title = `${t("pipAlwaysOnTop", "Always on Top")} (T)`;
+  }
+  if (pill) pill.classList.toggle("active", on);
+  if (pillText) pillText.textContent = on ? t("pipAlwaysOnTopOn", "Pinned on Top") : t("pipAlwaysOnTopOff", "Not Pinned");
+  if (ctxAot) {
+    ctxAot.classList.toggle("checked", on);
+    ctxAot.setAttribute("aria-checked", on ? "true" : "false");
+  }
+  if (ctxCheck) ctxCheck.textContent = on ? "✓" : "";
+}
+
+function syncPlayMuteUi() {
+  const paused = Boolean(videoEl.paused);
+  const muted = Boolean(videoEl.muted);
+  document.getElementById("btn-pp").innerHTML = paused ? ICONS.play : ICONS.pause;
+  document.getElementById("ctx-pp-label").textContent = paused ? t("play", "Play") : t("pause", "Pause");
+  document.getElementById("btn-mute").innerHTML = muted ? ICONS.volOff : ICONS.volOn;
+  document.getElementById("ctx-mute-label").textContent = t("muteTitle", muted ? "Unmute" : "Mute");
+  const slider = document.getElementById("popup-vol");
+  if (slider) {
+    const pct = muted ? 0 : Math.round(Math.max(0, Math.min(1, Number(slider.value || 0))) * 100);
+    slider.style.setProperty("--vol-pct", `${pct}%`);
+  }
+}
+
+function destroyPlayer() {
+  if (tsPlayer) {
+    try {
+      tsPlayer.pause();
+      tsPlayer.unload();
+      tsPlayer.detachMediaElement();
+      tsPlayer.destroy();
+    } catch (_) {}
+    tsPlayer = null;
+  }
+  videoEl.removeAttribute("src");
+  videoEl.load();
+}
+
+function attachStream(state) {
+  if (!state || !state.streamUrl) return;
+  const sameUrl = _state?.streamUrl === state.streamUrl && _state?.mode === state.mode && tsPlayer;
+  _state = state;
+  document.getElementById("popup-title").textContent = state.channelName || "GM-PCScreen";
+  document.title = state.channelName ? `${state.channelName} — GM-PCScreen` : "GM-PCScreen Popup";
+  applyAppearance(state.theme, state.accent);
+  if (sameUrl) return;
+
+  destroyPlayer();
+  const mode = state.mode || "raw";
+  const url = mode === "raw" ? state.streamUrl : `${state.streamUrl}?mode=${encodeURIComponent(mode)}`;
+  if (typeof mpegts === "undefined" || !mpegts.isSupported()) return;
+
+  const player = mpegts.createPlayer({ type: "mpegts", isLive: true, url }, {
+    enableWorker: false,
+    liveBufferLatencyChasing: true,
+    liveBufferLatencyMaxLatency: 2.2,
+    liveBufferLatencyMinRemain: 0.4,
+    lazyLoad: false,
+  });
+  tsPlayer = player;
+  player.attachMediaElement(videoEl);
+  player.load();
+  if (typeof state.volume === "number") {
+    videoEl.volume = state.volume;
+    document.getElementById("popup-vol").value = String(state.volume);
+  }
+  videoEl.muted = Boolean(state.muted);
+  syncPlayMuteUi();
+  videoEl.play().catch(() => {
+    videoEl.muted = true;
+    syncPlayMuteUi();
+    videoEl.play().catch(() => {});
+  });
+}
+
+function togglePlayPause() {
+  if (videoEl.paused) videoEl.play().catch(() => {});
+  else videoEl.pause();
+  syncPlayMuteUi();
+}
+function toggleMute() {
+  videoEl.muted = !videoEl.muted;
+  syncPlayMuteUi();
+}
+function setVolume(v) {
+  videoEl.volume = Number(v);
+  if (videoEl.volume > 0 && videoEl.muted) videoEl.muted = false;
+  syncPlayMuteUi();
+}
+
+async function toggleAlwaysOnTop(explicit = null) {
+  try {
+    const body = typeof explicit === "boolean" ? { alwaysOnTop: explicit } : {};
+    const res = await fetch("/api/popup/always-on-top", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      _alwaysOnTop = Boolean(data.alwaysOnTop);
+      syncAlwaysOnTopUi();
+    }
+  } catch (_) {}
+}
+
+async function closePopupWindow() {
+  closeCtxMenu();
+  try { await fetch("/api/popup/close", { method: "POST" }); } catch (_) {}
+}
+
+// Right-click context menu
+const ctxMenu = document.getElementById("ctx-menu");
+const stage = document.getElementById("stage");
+
+function openCtxMenu(x, y) {
+  syncAlwaysOnTopUi();
+  syncPlayMuteUi();
+  ctxMenu.classList.add("open");
+  stage.classList.add("menu-open");
+  const mw = ctxMenu.offsetWidth || 196;
+  const mh = ctxMenu.offsetHeight || 160;
+  const left = Math.max(6, Math.min(x, window.innerWidth - mw - 6));
+  const top = Math.max(6, Math.min(y, window.innerHeight - mh - 6));
+  ctxMenu.style.left = `${left}px`;
+  ctxMenu.style.top = `${top}px`;
+}
+function closeCtxMenu() {
+  ctxMenu.classList.remove("open");
+  stage.classList.remove("menu-open");
+}
+
+function ctxToggleAlwaysOnTop() {
+  closeCtxMenu();
+  toggleAlwaysOnTop();
+}
+function ctxPlayPause() {
+  closeCtxMenu();
+  togglePlayPause();
+}
+function ctxMute() {
+  closeCtxMenu();
+  toggleMute();
+}
+
+document.addEventListener("contextmenu", (e) => {
+  e.preventDefault();
+  openCtxMenu(e.clientX, e.clientY);
+});
+document.addEventListener("click", (e) => {
+  if (!ctxMenu.contains(e.target)) closeCtxMenu();
+});
+window.addEventListener("blur", closeCtxMenu);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape") {
+    if (ctxMenu.classList.contains("open")) { closeCtxMenu(); return; }
+    closePopupWindow();
+    return;
+  }
+  if (e.key === "t" || e.key === "T") toggleAlwaysOnTop();
+  else if (e.key === "m" || e.key === "M") toggleMute();
+  else if (e.key === " " || e.key === "k" || e.key === "K") { e.preventDefault(); togglePlayPause(); }
+  else if (e.key === "p" || e.key === "P") closePopupWindow();
+});
+
+videoEl.addEventListener("play", syncPlayMuteUi);
+videoEl.addEventListener("pause", syncPlayMuteUi);
+videoEl.addEventListener("dblclick", closePopupWindow);
+
+(async function initPopup() {
+  try {
+    const res = await fetch("/api/popup/status", { cache: "no-store" });
+    if (res.ok) {
+      const data = await res.json();
+      _alwaysOnTop = data.alwaysOnTop !== false;
+      if (data.state?.lang) await loadLocale(data.state.lang);
+      else await loadLocale("en");
+      syncAlwaysOnTopUi();
+      if (data.state) attachStream(data.state);
+    }
+  } catch (_) {}
+
+  const sse = new EventSource("/api/progress");
+  sse.addEventListener("popup-updated", async (e) => {
+    const next = JSON.parse(e.data || "{}");
+    if (next?.lang && next.lang !== document.documentElement.lang) await loadLocale(next.lang);
+    attachStream(next);
+  });
+  sse.addEventListener("popup-always-on-top", (e) => {
+    const data = JSON.parse(e.data || "{}");
+    _alwaysOnTop = Boolean(data.alwaysOnTop);
+    syncAlwaysOnTopUi();
+  });
+})();
+</script>
+</body>
+</html>

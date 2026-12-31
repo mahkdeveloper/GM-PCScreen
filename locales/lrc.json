@@ -183,7 +183,18 @@
     "resetThemeBtn": "بازنئشانی",
     "scrambledTitle": "شأڤأکە کۆددار",
     "scrambledSub": "شأڤأکە {name} ئیسە کۆددار یا قوفلە. کۆد BISS نە د دأزگا گئرننە بئزینؽت یا یئ شأڤأکە هأنی نە ڤئرجؽنؽت.",
-    "msgScrambledChannel": "شأڤأکە کۆددار: {name}"
+    "msgScrambledChannel": "شأڤأکە کۆددار: {name}",
+    "pipBtn": "پأنجئرە کۊچئک",
+    "pipBtnTitle": "پأخش د پأنجئرە دئم‌گير (P)",
+    "pipActiveTitle": "پأنجئرە کۊچئک فئئالە",
+    "pipActiveSub": "شأڤأکە {name} د پأنجئرە رۊیی دِ هال پأخشە",
+    "pipReturnBtn": "ڤأرگأشت ڤە پأنجئرە",
+    "pipUnsupported": "پأخش د پأنجئرە کۊچئک د ای مئرۊرگأر پوشتیبانی نئمۊٱ",
+    "pipWaitVideo": "تا پأخش ڤیدئۏ شئرۊ بۊٱ وئسؽت بأسؽت",
+    "pipAlwaysOnTop": "هأمیشە د رۊ",
+    "pipAlwaysOnTopOn": "رۊ هأمە قوفلە",
+    "pipAlwaysOnTopOff": "آزادە",
+    "closeBtn": "بأسئن"
   },
   "stbKeys": {
     "ProductName": "نوم بٱرهٱم",

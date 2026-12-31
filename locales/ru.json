@@ -183,7 +183,18 @@
     "resetThemeBtn": "Сбросить",
     "scrambledTitle": "Кодированный канал",
     "scrambledSub": "Канал {name} сейчас закодирован. Введите ключ BISS на приёмнике или выберите другой канал.",
-    "msgScrambledChannel": "Кодированный канал: {name}"
+    "msgScrambledChannel": "Кодированный канал: {name}",
+    "pipBtn": "Окно",
+    "pipBtnTitle": "Всплывающее видео / Картинка в картинке (P)",
+    "pipActiveTitle": "Всплывающее видео активно",
+    "pipActiveSub": "Канал {name} воспроизводится в отдельном окне",
+    "pipReturnBtn": "Вернуть в окно",
+    "pipUnsupported": "Режим «Картинка в картинке» не поддерживается в этом браузере",
+    "pipWaitVideo": "Дождитесь начала воспроизведения видео",
+    "pipAlwaysOnTop": "Поверх всех окон",
+    "pipAlwaysOnTopOn": "Закреплено поверх",
+    "pipAlwaysOnTopOff": "Не закреплено",
+    "closeBtn": "Закрыть"
   },
   "stbKeys": {
     "ProductName": "Название продукта",

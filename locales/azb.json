@@ -183,7 +183,18 @@
     "resetThemeBtn": "سیفیرلا",
     "scrambledTitle": "کودلانمیش کانال",
     "scrambledSub": "{name} کانالی ایندی کودلانمیش‌دیر. آلیجیدا BISS آچارینی گیرین و یا باشقا کانال سئچین.",
-    "msgScrambledChannel": "کودلانمیش کانال: {name}"
+    "msgScrambledChannel": "کودلانمیش کانال: {name}",
+    "pipBtn": "اۆزن پنجره",
+    "pipBtnTitle": "آچیلان ویدئو / شکیل‌ده شکیل (P)",
+    "pipActiveTitle": "اۆزن ویدئو آکتیودیر",
+    "pipActiveSub": "{name} کانالی اۆزن پنجره‌ده یایینلانیر",
+    "pipReturnBtn": "اساس پنجره‌یه قاییت",
+    "pipUnsupported": "اۆزن ویدئو بو براوزرده دستکلنمیر",
+    "pipWaitVideo": "ویدئو باشلایاناجان گؤزله‌یین",
+    "pipAlwaysOnTop": "همیشه اۆستده",
+    "pipAlwaysOnTopOn": "اۆستده ثابیت",
+    "pipAlwaysOnTopOff": "سربست",
+    "closeBtn": "باغلا"
   },
   "stbKeys": {
     "ProductName": "محصول آدی",

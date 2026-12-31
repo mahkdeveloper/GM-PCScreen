@@ -183,7 +183,18 @@
     "resetThemeBtn": "Sıfırla",
     "scrambledTitle": "Şifreli Kanal",
     "scrambledSub": "{name} kanalı şu anda şifreli. Alıcıda BISS anahtarını girin veya başka bir kanal seçin.",
-    "msgScrambledChannel": "Şifreli kanal: {name}"
+    "msgScrambledChannel": "Şifreli kanal: {name}",
+    "pipBtn": "Açılır",
+    "pipBtnTitle": "Açılır Video / Resim İçinde Resim (P)",
+    "pipActiveTitle": "Açılır Video Etkin",
+    "pipActiveSub": "{name} yüzen pencerede oynatılıyor",
+    "pipReturnBtn": "Pencereye Dön",
+    "pipUnsupported": "Açılır video (PiP) bu tarayıcıda desteklenmiyor",
+    "pipWaitVideo": "Açılır modu açmadan önce videonun başlamasını bekleyin",
+    "pipAlwaysOnTop": "Her Zaman Üstte",
+    "pipAlwaysOnTopOn": "Üstte Sabitli",
+    "pipAlwaysOnTopOff": "Sabit Değil",
+    "closeBtn": "Kapat"
   },
   "stbKeys": {
     "ProductName": "Ürün Adı",

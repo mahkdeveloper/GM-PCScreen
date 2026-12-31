@@ -183,7 +183,18 @@
     "resetThemeBtn": "Раздахын",
     "scrambledTitle": "Шифргонд канал",
     "scrambledSub": "Канал {name} ныртæккæ шифргонд у. Иседжы мидæг BISS-код бавæр кæнæ æндæр канал равзар.",
-    "msgScrambledChannel": "Шифргонд канал: {name}"
+    "msgScrambledChannel": "Шифргонд канал: {name}",
+    "pipBtn": "Хицæн рудзынг",
+    "pipBtnTitle": "Хæлд видео / Ныв нывы мидæг (P)",
+    "pipActiveTitle": "Хицæн рудзынг кусы",
+    "pipActiveSub": "Канал {name} æвдыст цæуы хицæн рудзынджы",
+    "pipReturnBtn": "Сæйраг рудзынгмæ раздæхын",
+    "pipUnsupported": "Ацы браузер хицæн видеойы режим нæ æххæст кæны",
+    "pipWaitVideo": "Байгом уал кæнæд видеойы цыд",
+    "pipAlwaysOnTop": "Кæддæриддæр уæле",
+    "pipAlwaysOnTopOn": "Уæле фидаргонд",
+    "pipAlwaysOnTopOff": "Сæрибар",
+    "closeBtn": "Сæхгæнын"
   },
   "stbKeys": {
     "ProductName": "Продукты ном",

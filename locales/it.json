@@ -183,7 +183,18 @@
     "resetThemeBtn": "Ripristina",
     "scrambledTitle": "Canale criptato",
     "scrambledSub": "Il canale {name} è attualmente criptato. Inserisci la chiave BISS sul ricevitore o scegli un altro canale.",
-    "msgScrambledChannel": "Canale criptato: {name}"
+    "msgScrambledChannel": "Canale criptato: {name}",
+    "pipBtn": "Popup",
+    "pipBtnTitle": "Video popup / Picture-in-Picture (P)",
+    "pipActiveTitle": "Video popup attivo",
+    "pipActiveSub": "{name} è in riproduzione nella finestra mobile",
+    "pipReturnBtn": "Torna alla finestra",
+    "pipUnsupported": "Il video popup (Picture-in-Picture) non è supportato",
+    "pipWaitVideo": "Attendi l’avvio del video prima di aprire la modalità popup",
+    "pipAlwaysOnTop": "Sempre in primo piano",
+    "pipAlwaysOnTopOn": "Fissato in alto",
+    "pipAlwaysOnTopOff": "Non fissato",
+    "closeBtn": "Chiudi"
   },
   "stbKeys": {
     "ProductName": "Nome prodotto",

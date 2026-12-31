@@ -183,7 +183,18 @@
     "resetThemeBtn": "Sifir bike",
     "scrambledTitle": "Kanala şîfrekirî",
     "scrambledSub": "Kanala {name} niha şîfrekirî ye. Mifteya BISS li ser wergirê têkeve an kanaleke din hilbijêre.",
-    "msgScrambledChannel": "Kanala şîfrekirî: {name}"
+    "msgScrambledChannel": "Kanala şîfrekirî: {name}",
+    "pipBtn": "Pencereya piçûk",
+    "pipBtnTitle": "Vîdyoya popup / Wêne di nav wêneyê de (P)",
+    "pipActiveTitle": "Vîdyoya popup çalak e",
+    "pipActiveSub": "{name} di pencereya seravê de tê lêdan",
+    "pipReturnBtn": "Vegere pencereyê",
+    "pipUnsupported": "Vîdyoya popup di vê gerokê de nayê piştgirîkirin",
+    "pipWaitVideo": "Li bendê bimîne heta vîdyo dest pê bike",
+    "pipAlwaysOnTop": "Her tim li jor",
+    "pipAlwaysOnTopOn": "Li jor sabît e",
+    "pipAlwaysOnTopOff": "Ne sabît e",
+    "closeBtn": "Girtin"
   },
   "stbKeys": {
     "ProductName": "Navê Berhemê",

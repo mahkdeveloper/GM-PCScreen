@@ -183,7 +183,18 @@
     "resetThemeBtn": "ڕێکخستنەوە",
     "scrambledTitle": "کەناڵی شفرەکراو",
     "scrambledSub": "کەناڵی {name} لە ئێستادا شفرەکراوە. کلیلی BISS لەسەر وەرگرەکە بنووسە یان کەناڵێکی تر هەڵبژێرە.",
-    "msgScrambledChannel": "کەناڵی شفرەکراو: {name}"
+    "msgScrambledChannel": "کەناڵی شفرەکراو: {name}",
+    "pipBtn": "پەنجەرەی بچووک",
+    "pipBtnTitle": "ڤیدیۆی سەرئاو / وێنە لەناو وێنەدا (P)",
+    "pipActiveTitle": "ڤیدیۆی سەرئاو چالاکە",
+    "pipActiveSub": "کەناڵی {name} لە پەنجەرەی سەرئاودا پەخش دەکرێت",
+    "pipReturnBtn": "گەڕانەوە بۆ پەنجەرە",
+    "pipUnsupported": "ڤیدیۆی سەرئاو لەم وێبگەڕەدا پشتگیری ناکرێت",
+    "pipWaitVideo": "چاوەڕوان بە تا پەخشی ڤیدیۆ دەست پێدەکات",
+    "pipAlwaysOnTop": "هەمیشە لە سەرەوە",
+    "pipAlwaysOnTopOn": "لە سەرەوە جێگیرە",
+    "pipAlwaysOnTopOff": "جێگیر نییە",
+    "closeBtn": "داخستن"
   },
   "stbKeys": {
     "ProductName": "ناوی بەرهەم",

@@ -35,6 +35,8 @@ const DISCOVERY_PORT = 25860;
 const PAGE_SIZE = 100;
 const FRAME_MAGIC = Buffer.from("GCDH");
 const GREETING_BYTES = 108;
+let activePopupController = null;
+let popupPlaybackState = null;
 
 function readAppVersion() {
   try {
@@ -2066,10 +2068,72 @@ const server = http.createServer((req, res) => {
   if (pathname === "/api/capabilities" && req.method === "GET") {
     return respond(res, 200, {
       version: readAppVersion(),
+      electron: Boolean(activePopupController),
+      alwaysOnTop: activePopupController ? activePopupController.getState().alwaysOnTop : false,
       mpegts: fs.existsSync(mpegtsPath),
       ffmpeg: Boolean(ffmpegPath),
       vlc: Boolean(vlcPath),
     });
+  }
+
+  // ── Popup video window control (Electron) ───────────────────────
+  if (pathname === "/api/popup/status" && req.method === "GET") {
+    const baseState = activePopupController ? activePopupController.getState() : { open: false, alwaysOnTop: false };
+    return respond(res, 200, { ...baseState, electron: Boolean(activePopupController), state: popupPlaybackState });
+  }
+
+  if (pathname === "/api/popup/open" && req.method === "POST") {
+    let body = "";
+    req.on("data", d => body += d);
+    req.on("end", () => {
+      if (!activePopupController) {
+        return respond(res, 501, { error: "Popup window mode is only available in the desktop app" });
+      }
+      let params = {};
+      try { if (body) params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
+      popupPlaybackState = {
+        serviceId: params.serviceId || popupPlaybackState?.serviceId || null,
+        streamUrl: params.streamUrl || popupPlaybackState?.streamUrl || `http://127.0.0.1:${activeHttpPort}/stream`,
+        mode: params.mode || popupPlaybackState?.mode || "raw",
+        channelName: params.channelName || popupPlaybackState?.channelName || "",
+        satName: params.satName || popupPlaybackState?.satName || "",
+        volume: typeof params.volume === "number" ? params.volume : (popupPlaybackState?.volume ?? 1),
+        muted: typeof params.muted === "boolean" ? params.muted : Boolean(popupPlaybackState?.muted),
+        lang: params.lang || popupPlaybackState?.lang || "en",
+        theme: params.theme === "light" ? "light" : "dark",
+        accent: params.accent || popupPlaybackState?.accent || "#06b6d4",
+      };
+      const resState = activePopupController.open({
+        url: `http://127.0.0.1:${activeHttpPort}/popup`,
+        title: popupPlaybackState.channelName ? `${popupPlaybackState.channelName} — GM-PCScreen` : "GM-PCScreen Popup",
+        theme: popupPlaybackState.theme,
+      });
+      sendSSE(sseClients, "popup-updated", popupPlaybackState);
+      return respond(res, 200, { ok: true, ...resState, state: popupPlaybackState });
+    });
+    return;
+  }
+
+  if (pathname === "/api/popup/close" && req.method === "POST") {
+    const resState = activePopupController ? activePopupController.close() : { open: false, alwaysOnTop: false };
+    return respond(res, 200, { ok: true, ...resState });
+  }
+
+  if (pathname === "/api/popup/always-on-top" && req.method === "POST") {
+    let body = "";
+    req.on("data", d => body += d);
+    req.on("end", () => {
+      if (!activePopupController) {
+        return respond(res, 501, { error: "Always on top toggle is only available in the desktop app" });
+      }
+      let params = {};
+      try { if (body) params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
+      const flag = typeof params.alwaysOnTop === "boolean" ? params.alwaysOnTop : undefined;
+      const resState = activePopupController.setAlwaysOnTop(flag);
+      sendSSE(sseClients, "popup-always-on-top", resState);
+      return respond(res, 200, { ok: true, ...resState });
+    });
+    return;
   }
 
   if (pathname === "/vendor/mpegts.js" && req.method === "GET") {
@@ -2277,19 +2341,22 @@ const server = http.createServer((req, res) => {
         tw.mode === "transcode" &&
         tw.bytesOut === 0 &&
         rtpPackets > 0 &&
-        (Date.now() - tw.startedAt) >= 10000
+        sinceFirstRtpMs >= 14000 &&
+        (Date.now() - tw.startedAt) >= 18000
       );
 
-      const rtpGapMs = (isScrambleMarked && activeStream.clearAvPackets === 0) ? 5000 : 2500;
-      const stalled = (rtpPackets === 0 && elapsedMs >= 3800) ||
+      const rtpGapMs = (isScrambleMarked && activeStream.clearAvPackets === 0) ? 5000 : 4000;
+      const stalled = (rtpPackets === 0 && elapsedMs >= 5000) ||
         (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= rtpGapMs) ||
-        (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1000)) ||
+        (activeStream.rtspClosed && (lastRtpAgoMs === null || lastRtpAgoMs >= 1500)) ||
         transcodeStalled;
 
       const satName = activeStream.channel?._satName || "";
       const isDishSwitch = Boolean(activeStream.needsSatSwitch || activeStream.got2009);
-      const baseGrace = isScrambleMarked ? 6000 : 4500;
-      const tuningGraceMs = isDishSwitch ? 45000 : (activeStream.needsTune ? 8500 : baseGrace);
+      const baseGrace = isScrambleMarked ? 10000 : 9000;
+      const tuningGraceMs = isDishSwitch ? 45000 : (activeStream.needsTune ? 15000 : baseGrace);
+      const receivingPackets = Boolean(rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs < 4000);
+      const transcodeBytesOut = tw ? tw.bytesOut : 0;
       let weakSignal = Boolean(activeStream.weakSignal);
       const dishTimeoutLatched = Boolean(activeStream.dishTimeout);
 
@@ -2435,7 +2502,7 @@ const server = http.createServer((req, res) => {
           } else if (
             stbStatus.state === "on" &&
             ((rtpPackets === 0 && elapsedMs >= tuningGraceMs) ||
-              (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 6000) ||
+              (rtpPackets > 0 && lastRtpAgoMs !== null && lastRtpAgoMs >= 9000) ||
               transcodeStalled)
           ) {
             weakSignal = true;
@@ -2454,6 +2521,8 @@ const server = http.createServer((req, res) => {
         rtpPackets,
         elapsedMs,
         lastRtpAgoMs,
+        receivingPackets,
+        transcodeBytesOut,
         receiverOff,
         scrambled: false,
         weakSignal,
@@ -2479,6 +2548,26 @@ const server = http.createServer((req, res) => {
   }
 
   // ── Static frontend ──────────────────────────────────────────────
+  if (pathname === "/popup" || pathname === "/popup.html") {
+    const popupPath = path.join(__dirname, "popup.html");
+    if (!fs.existsSync(popupPath)) {
+      res.writeHead(404, { "Content-Type": "text/plain" });
+      return res.end("popup.html not found");
+    }
+    let html = fs.readFileSync(popupPath, "utf8");
+    const logoPath = path.join(__dirname, "logo.png");
+    if (fs.existsSync(logoPath)) {
+      const stat = fs.statSync(logoPath);
+      const ver = `${Math.floor(stat.mtimeMs)}-${stat.size}`;
+      html = html.replace(/\/logo\.png/g, `/logo.png?v=${encodeURIComponent(ver)}`);
+    }
+    res.writeHead(200, {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-cache, must-revalidate",
+    });
+    return res.end(html);
+  }
+
   if (pathname === "/" || pathname === "/index.html") {
     let html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
     const logoPath = path.join(__dirname, "logo.png");
@@ -2656,8 +2745,14 @@ function respond(res, status, body) {
 
 let _rtspKaTimer = null;
 
-function startServer({ port = HTTP_PORT, host = "127.0.0.1", settingsPath = null } = {}) {
+function startServer({ port = HTTP_PORT, host = "127.0.0.1", settingsPath = null, popupController = null } = {}) {
   _customSettingsPath = settingsPath || null;
+  activePopupController = popupController || null;
+  if (activePopupController) {
+    activePopupController.onClosed = () => {
+      sendSSE(sseClients, "popup-closed", { ok: true });
+    };
+  }
   server.requestTimeout = 0; // Allow long motorized-dish switches without HTTP timeout
   return new Promise((resolve, reject) => {
     startDiscoveryListener();
@@ -2688,6 +2783,9 @@ function startServer({ port = HTTP_PORT, host = "127.0.0.1", settingsPath = null
 
 async function stopServer() {
   if (_rtspKaTimer) { clearInterval(_rtspKaTimer); _rtspKaTimer = null; }
+  try { activePopupController?.close(); } catch (_) { }
+  activePopupController = null;
+  popupPlaybackState = null;
   try { await stopStream(persistentSess); } catch (_) { }
   closePersistentSession();
   try { discoverySock?.close(); } catch (_) { }

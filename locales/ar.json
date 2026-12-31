@@ -183,7 +183,18 @@
     "resetThemeBtn": "إعادة ضبط",
     "scrambledTitle": "قناة مشفّرة",
     "scrambledSub": "القناة {name} مشفّرة حالياً. أدخل مفتاح BISS على جهاز الاستقبال أو اختر قناة أخرى.",
-    "msgScrambledChannel": "قناة مشفّرة: {name}"
+    "msgScrambledChannel": "قناة مشفّرة: {name}",
+    "pipBtn": "نافذة منبثقة",
+    "pipBtnTitle": "فيديو منبثق / صورة داخل صورة (P)",
+    "pipActiveTitle": "الفيديو المنبثق نشط",
+    "pipActiveSub": "يتم تشغيل {name} في النافذة العائمة",
+    "pipReturnBtn": "العودة إلى النافذة",
+    "pipUnsupported": "وضع الفيديو المنبثق غير مدعوم في هذا المتصفح",
+    "pipWaitVideo": "انتظر بدء تشغيل الفيديو قبل فتح النافذة المنبثقة",
+    "pipAlwaysOnTop": "دائماً في المقدمة",
+    "pipAlwaysOnTopOn": "مثبّت في المقدمة",
+    "pipAlwaysOnTopOff": "غير مثبّت",
+    "closeBtn": "إغلاق"
   },
   "stbKeys": {
     "ProductName": "اسم المنتج",

@@ -183,7 +183,18 @@
     "resetThemeBtn": "وردگرن",
     "scrambledTitle": "کددارِ شبکه",
     "scrambledSub": "{name} شبکه اسا قفل یا کددار هسته. گیرنده دله BISS کد ره هادین یا اتا دیگه شبکه ره دچی‌ین.",
-    "msgScrambledChannel": "کددار شبکه: {name}"
+    "msgScrambledChannel": "کددار شبکه: {name}",
+    "pipBtn": "پلا پنجره",
+    "pipBtnTitle": "پلا ویدئو / عکس دله عکس (P)",
+    "pipActiveTitle": "پلا ویدئو فعال هسته",
+    "pipActiveSub": "{name} شبکه اسا پلا پنجره دله پخش بونه",
+    "pipReturnBtn": "دگرستن اصلی پنجره",
+    "pipUnsupported": "پلا ویدئو این مرورگر دله پشتیبانی نوونه",
+    "pipWaitVideo": "تا تصویر پخش بئی صبر هاکنین",
+    "pipAlwaysOnTop": "همیشه جور",
+    "pipAlwaysOnTopOn": "جور سنجاق بییه",
+    "pipAlwaysOnTopOff": "آزاد",
+    "closeBtn": "دوسّن"
   },
   "stbKeys": {
     "ProductName": "محصولِ نوم",
