@@ -37,6 +37,7 @@ const FRAME_MAGIC = Buffer.from("GCDH");
 const GREETING_BYTES = 108;
 let activePopupController = null;
 let popupPlaybackState = null;
+let _popupStreamSeq = 0;
 
 function readAppVersion() {
   try {
@@ -1959,6 +1960,13 @@ const server = http.createServer((req, res) => {
           currentlyPlaying._satIndex !== ch._satIndex;
         const sendChannelChange = fromExternalSwitch ? true : Boolean(switchTv || needsTune);
 
+        if (activePopupController?.getState().open && !ch?.Radio) {
+          sendSSE(sseClients, "popup-tuning", {
+            serviceId,
+            channelName: ch.ServiceName || "",
+          });
+        }
+
         const { streamUrl, rtspUrl } = await startStream(
           host, ch, sess, {
           needsTune,
@@ -2091,10 +2099,22 @@ const server = http.createServer((req, res) => {
       }
       let params = {};
       try { if (body) params = JSON.parse(body); } catch (_) { return respond(res, 400, { error: "Bad JSON" }); }
+      const nextServiceId = params.serviceId || popupPlaybackState?.serviceId || null;
+      const nextMode = params.mode || popupPlaybackState?.mode || "raw";
+      const shouldReconnect = params.reconnect !== false && (
+        params.reconnect === true ||
+        !popupPlaybackState ||
+        nextServiceId !== popupPlaybackState.serviceId ||
+        nextMode !== popupPlaybackState.mode
+      );
+      if (shouldReconnect) _popupStreamSeq++;
       popupPlaybackState = {
-        serviceId: params.serviceId || popupPlaybackState?.serviceId || null,
+        streamSeq: _popupStreamSeq,
+        serviceId: nextServiceId,
         streamUrl: params.streamUrl || popupPlaybackState?.streamUrl || `http://127.0.0.1:${activeHttpPort}/stream`,
-        mode: params.mode || popupPlaybackState?.mode || "raw",
+        mode: nextMode,
+        streamMode: params.streamMode || popupPlaybackState?.streamMode || "auto",
+        ffmpeg: typeof params.ffmpeg === "boolean" ? params.ffmpeg : Boolean(popupPlaybackState?.ffmpeg),
         channelName: params.channelName || popupPlaybackState?.channelName || "",
         satName: params.satName || popupPlaybackState?.satName || "",
         volume: typeof params.volume === "number" ? params.volume : (popupPlaybackState?.volume ?? 1),
@@ -2107,6 +2127,7 @@ const server = http.createServer((req, res) => {
         url: `http://127.0.0.1:${activeHttpPort}/popup`,
         title: popupPlaybackState.channelName ? `${popupPlaybackState.channelName} — GM-PCScreen` : "GM-PCScreen Popup",
         theme: popupPlaybackState.theme,
+        focus: Boolean(params.focus),
       });
       sendSSE(sseClients, "popup-updated", popupPlaybackState);
       return respond(res, 200, { ok: true, ...resState, state: popupPlaybackState });
@@ -2786,6 +2807,7 @@ async function stopServer() {
   try { activePopupController?.close(); } catch (_) { }
   activePopupController = null;
   popupPlaybackState = null;
+  _popupStreamSeq = 0;
   try { await stopStream(persistentSess); } catch (_) { }
   closePersistentSession();
   try { discoverySock?.close(); } catch (_) { }

@@ -4034,7 +4034,7 @@
       renderThemeControls();
       if (_popupWindowActive && capabilities.electron) {
         const ch = _watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null;
-        openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream").catch(() => { });
+        openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream", { reconnect: false, focus: false }).catch(() => { });
       }
 
       if (persist) {
@@ -4311,7 +4311,7 @@
       applyTranslations();
       if (_popupWindowActive && capabilities.electron) {
         const ch = _watchingSid ? allChannels.find(c => c.ServiceID === _watchingSid) : null;
-        openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream").catch(() => { });
+        openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream", { reconnect: false, focus: false }).catch(() => { });
       }
     }
 
@@ -5367,7 +5367,8 @@
       _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
       if (_popupWindowActive && capabilities.electron && !ch?.Radio) {
         _activeMode = mode;
-        openElectronPopup(ch, mode, _watchingResult.streamUrl);
+        openElectronPopup(ch, mode, _watchingResult.streamUrl, { reconnect: true, focus: false });
+        setPlayerMsg(t("pipActiveSub", { name: ch.ServiceName }));
         return;
       }
       if (document.pictureInPictureElement === videoEl) {
@@ -5484,7 +5485,8 @@
         _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
         if (_popupWindowActive && capabilities.electron && !ch?.Radio) {
           _activeMode = mode;
-          await openElectronPopup(ch, mode, result.streamUrl);
+          await openElectronPopup(ch, mode, result.streamUrl, { reconnect: true, focus: false });
+          setPlayerMsg(t("pipActiveSub", { name: ch.ServiceName }));
           if (_streamHealthTimer) clearInterval(_streamHealthTimer);
           _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
         } else {
@@ -5864,7 +5866,8 @@
       }
     }
 
-    async function openElectronPopup(ch, mode, streamUrl) {
+    async function openElectronPopup(ch, mode, streamUrl, opts = {}) {
+      const { reconnect = true, focus = false } = opts || {};
       const resp = await fetch("/api/popup/open", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -5872,6 +5875,10 @@
           serviceId: ch?.ServiceID || _watchingSid,
           streamUrl,
           mode,
+          streamMode: _streamMode,
+          ffmpeg: Boolean(capabilities.ffmpeg),
+          reconnect,
+          focus,
           channelName: ch?.ServiceName || "",
           satName: ch?._satName || "",
           volume: videoEl.volume,
@@ -5945,9 +5952,10 @@
         if (document.fullscreenElement) {
           await document.exitFullscreen().catch(() => { });
         }
-        const ok = await openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream");
+        const ok = await openElectronPopup(ch, _activeMode, _watchingResult?.streamUrl || "/stream", { reconnect: true, focus: true });
         if (ok) {
           destroyWebPlayer();
+          setPlayerMsg(t("pipActiveSub", { name: ch.ServiceName }));
           if (_streamHealthTimer) clearInterval(_streamHealthTimer);
           _streamHealthTimer = setInterval(() => { checkStreamHealth(); }, 2000);
           syncPipUi();

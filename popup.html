@@ -341,11 +341,40 @@ try {
     background: var(--hairline);
     margin: 2px 4px;
   }
+
+  #popup-status {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(10, 12, 16, 0.78);
+    border: 1px solid var(--border2);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    pointer-events: none;
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.16s ease;
+    z-index: 15;
+    max-width: calc(100% - 32px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #popup-status.visible {
+    opacity: 1;
+  }
 </style>
 </head>
 <body>
   <div id="stage">
     <video id="popup-video" autoplay playsinline></video>
+    <div id="popup-status" aria-live="polite"></div>
 
     <div class="popup-topbar">
       <div class="popup-drag" id="popup-drag">
@@ -410,6 +439,14 @@ let tsPlayer = null;
 let _state = null;
 let _alwaysOnTop = true;
 let _strings = {};
+let _fallbackStage = 0;
+let _attachToken = 0;
+let _watchdogTimer = null;
+let _retryTimer = null;
+let _tuningPending = false;
+let _userPaused = false;
+let _retryCount = 0;
+let _audioInitialized = false;
 
 const ICONS = {
   play: `<svg class="icon" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>`,
@@ -418,7 +455,13 @@ const ICONS = {
   volOff: `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`,
 };
 
-function t(k, fb) { return _strings[k] || fb || k; }
+function t(k, fbOrVars, varsArg) {
+  const vars = (fbOrVars && typeof fbOrVars === "object") ? fbOrVars : varsArg;
+  const fb = typeof fbOrVars === "string" ? fbOrVars : "";
+  const raw = _strings[k] || fb || k;
+  if (!vars) return raw;
+  return raw.replace(/\{([a-zA-Z0-9_]+)\}/g, (_, key) => (vars[key] != null ? String(vars[key]) : ""));
+}
 
 function hexToRgb(hex) {
   const m = String(hex || "").trim().match(/^#?([0-9a-fA-F]{6})$/);
@@ -505,7 +548,24 @@ function syncPlayMuteUi() {
   }
 }
 
+function setPopupStatus(msg) {
+  const el = document.getElementById("popup-status");
+  if (!el) return;
+  if (msg) {
+    el.textContent = msg;
+    el.classList.add("visible");
+  } else {
+    el.classList.remove("visible");
+  }
+}
+
+function clearPopupTimers() {
+  if (_watchdogTimer) { clearTimeout(_watchdogTimer); _watchdogTimer = null; }
+  if (_retryTimer) { clearTimeout(_retryTimer); _retryTimer = null; }
+}
+
 function destroyPlayer() {
+  clearPopupTimers();
   if (tsPlayer) {
     try {
       tsPlayer.pause();
@@ -519,19 +579,30 @@ function destroyPlayer() {
   videoEl.load();
 }
 
-function attachStream(state) {
-  if (!state || !state.streamUrl) return;
-  const sameUrl = _state?.streamUrl === state.streamUrl && _state?.mode === state.mode && tsPlayer;
-  _state = state;
-  document.getElementById("popup-title").textContent = state.channelName || "GM-PCScreen";
-  document.title = state.channelName ? `${state.channelName} — GM-PCScreen` : "GM-PCScreen Popup";
-  applyAppearance(state.theme, state.accent);
-  if (sameUrl) return;
+function ensurePopupPlay() {
+  if (_userPaused || _tuningPending || !tsPlayer) return;
+  videoEl.play().catch((err) => {
+    if (_userPaused || _tuningPending || !tsPlayer) return;
+    if (err && err.name === "NotAllowedError" && !videoEl.muted) {
+      videoEl.muted = true;
+      syncPlayMuteUi();
+      videoEl.play().catch(() => {});
+    }
+  });
+}
 
+function createPopupPlayer(state, mode, token) {
   destroyPlayer();
-  const mode = state.mode || "raw";
-  const url = mode === "raw" ? state.streamUrl : `${state.streamUrl}?mode=${encodeURIComponent(mode)}`;
   if (typeof mpegts === "undefined" || !mpegts.isSupported()) return;
+
+  const baseUrl = state.streamUrl;
+  const streamPath = mode === "raw" ? baseUrl : `${baseUrl}?mode=${encodeURIComponent(mode)}`;
+  const sep = streamPath.includes("?") ? "&" : "?";
+  const seqSuffix = state.streamSeq != null ? `${sep}_seq=${encodeURIComponent(String(state.streamSeq))}` : "";
+  const retrySuffix = _retryCount > 0 ? `&_r=${_retryCount}` : "";
+  const url = `${streamPath}${seqSuffix}${retrySuffix}`;
+
+  setPopupStatus(t("msgBuffering", { name: state.channelName || "GM-PCScreen", mode }) || `${state.channelName || "Buffering"} (${mode})…`);
 
   const player = mpegts.createPlayer({ type: "mpegts", isLive: true, url }, {
     enableWorker: false,
@@ -541,24 +612,181 @@ function attachStream(state) {
     lazyLoad: false,
   });
   tsPlayer = player;
+
+  let issueInFlight = false;
+  const handleStreamIssue = async (fromError = false) => {
+    if (issueInFlight || _tuningPending || token !== _attachToken || tsPlayer !== player) return;
+    issueInFlight = true;
+    try {
+      let st = null;
+      try {
+        const stRes = await fetch("/api/stream/status", { cache: "no-store" });
+        if (stRes.ok) st = await stRes.json();
+      } catch (_) {
+        return;
+      }
+      if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+      if (!st || !st.active || st.weakSignal || st.scrambled || st.dishTimeout || st.receiverOff) return;
+
+      const isFinalStage = state.streamMode !== "auto" || !state.ffmpeg || _fallbackStage >= 2;
+      if (st.waitingForSignal || st.tuningDish || st.rtpPackets === 0) {
+        clearPopupTimers();
+        _retryTimer = setTimeout(() => {
+          if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+          _retryCount++;
+          createPopupPlayer(_state, _state.mode || mode, token);
+        }, 2200);
+        return;
+      }
+
+      if (!isFinalStage) {
+        _fallbackStage++;
+        _retryCount = 0;
+        const nextMode = _fallbackStage === 1 ? "aac" : "transcode";
+        _state = { ..._state, mode: nextMode };
+        createPopupPlayer(_state, nextMode, token);
+        return;
+      }
+
+      if (fromError && _retryCount < 3) {
+        clearPopupTimers();
+        _retryTimer = setTimeout(() => {
+          if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+          _retryCount++;
+          createPopupPlayer(_state, _state.mode || mode, token);
+        }, 1600);
+      }
+    } finally {
+      issueInFlight = false;
+    }
+  };
+
+  player.on(mpegts.Events.MEDIA_INFO, (info) => {
+    if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+    if (!info.videoCodec && state.streamMode === "auto" && state.ffmpeg && _fallbackStage < 2) {
+      _fallbackStage = 1;
+      handleStreamIssue(false);
+    }
+  });
+
+  player.on(mpegts.Events.ERROR, () => {
+    if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+    handleStreamIssue(true);
+  });
+
+  player.on(mpegts.Events.LOADING_COMPLETE, () => {
+    if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+    handleStreamIssue(true);
+  });
+
   player.attachMediaElement(videoEl);
   player.load();
-  if (typeof state.volume === "number") {
-    videoEl.volume = state.volume;
-    document.getElementById("popup-vol").value = String(state.volume);
+  if (!_audioInitialized) {
+    if (typeof state.volume === "number") {
+      videoEl.volume = state.volume;
+      document.getElementById("popup-vol").value = String(state.volume);
+    }
+    videoEl.muted = Boolean(state.muted);
+    _audioInitialized = true;
   }
-  videoEl.muted = Boolean(state.muted);
   syncPlayMuteUi();
-  videoEl.play().catch(() => {
-    videoEl.muted = true;
-    syncPlayMuteUi();
-    videoEl.play().catch(() => {});
-  });
+  ensurePopupPlay();
+
+  let lastTime = Number(videoEl.currentTime || 0);
+  let stallStartedAt = null;
+  let checks = 0;
+  const scheduleWatchdog = (delayMs = 4500) => {
+    if (_watchdogTimer) clearTimeout(_watchdogTimer);
+    _watchdogTimer = setTimeout(async () => {
+      if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+      const hasFrame = videoEl.readyState >= 2 && videoEl.videoWidth > 0;
+      if (hasFrame) {
+        setPopupStatus("");
+        if (!_userPaused && videoEl.paused) ensurePopupPlay();
+      }
+      if (_userPaused && hasFrame) {
+        stallStartedAt = null;
+        lastTime = Number(videoEl.currentTime || 0);
+        scheduleWatchdog(2500);
+        return;
+      }
+      const curTime = Number(videoEl.currentTime || 0);
+      const progressing = hasFrame && (curTime > lastTime + 0.05 || (checks === 0 && videoEl.readyState >= 3));
+      lastTime = curTime;
+      checks++;
+      if (progressing) {
+        stallStartedAt = null;
+        scheduleWatchdog(2500);
+        return;
+      }
+
+      let st = null;
+      try {
+        const stRes = await fetch("/api/stream/status", { cache: "no-store" });
+        if (stRes.ok) st = await stRes.json();
+      } catch (_) {}
+      if (_tuningPending || token !== _attachToken || tsPlayer !== player) return;
+      if (!st || !st.active || st.weakSignal || st.scrambled || st.dishTimeout || st.receiverOff) return;
+
+      if (st.waitingForSignal || st.tuningDish || st.rtpPackets === 0) {
+        stallStartedAt = null;
+        scheduleWatchdog(2500);
+        return;
+      }
+
+      const isFinalStage = state.streamMode !== "auto" || !state.ffmpeg || _fallbackStage >= 2;
+      if (!hasFrame && !isFinalStage && st.receivingPackets) {
+        await handleStreamIssue(false);
+        return;
+      }
+
+      if (!stallStartedAt) stallStartedAt = Date.now();
+      if (Date.now() - stallStartedAt >= 12000 && _retryCount < 3) {
+        stallStartedAt = null;
+        _retryCount++;
+        createPopupPlayer(_state, _state.mode || mode, token);
+        return;
+      }
+      scheduleWatchdog(2500);
+    }, delayMs);
+  };
+  scheduleWatchdog(mode === "transcode" ? 5500 : 4200);
+}
+
+function attachStream(state) {
+  if (!state || !state.streamUrl) return;
+  const sameStream = Boolean(
+    !_tuningPending &&
+    _state &&
+    tsPlayer &&
+    _state.streamSeq === state.streamSeq &&
+    _state.serviceId === state.serviceId &&
+    _state.mode === state.mode &&
+    _state.streamUrl === state.streamUrl
+  );
+  _state = state;
+  document.getElementById("popup-title").textContent = state.channelName || "GM-PCScreen";
+  document.title = state.channelName ? `${state.channelName} — GM-PCScreen` : "GM-PCScreen Popup";
+  applyAppearance(state.theme, state.accent);
+  if (sameStream) return;
+
+  _tuningPending = false;
+  _userPaused = false;
+  _retryCount = 0;
+  const token = ++_attachToken;
+  const mode = state.mode || "raw";
+  _fallbackStage = mode === "raw" ? 0 : (mode === "aac" ? 1 : 2);
+  createPopupPlayer(state, mode, token);
 }
 
 function togglePlayPause() {
-  if (videoEl.paused) videoEl.play().catch(() => {});
-  else videoEl.pause();
+  if (videoEl.paused) {
+    _userPaused = false;
+    videoEl.play().catch(() => {});
+  } else {
+    _userPaused = true;
+    videoEl.pause();
+  }
   syncPlayMuteUi();
 }
 function toggleMute() {
@@ -647,6 +875,15 @@ document.addEventListener("keydown", (e) => {
 });
 
 videoEl.addEventListener("play", syncPlayMuteUi);
+videoEl.addEventListener("playing", () => {
+  if (videoEl.videoWidth > 0) setPopupStatus("");
+  syncPlayMuteUi();
+});
+videoEl.addEventListener("loadeddata", () => {
+  if (videoEl.videoWidth > 0) setPopupStatus("");
+  ensurePopupPlay();
+});
+videoEl.addEventListener("canplay", ensurePopupPlay);
 videoEl.addEventListener("pause", syncPlayMuteUi);
 videoEl.addEventListener("dblclick", closePopupWindow);
 
@@ -664,6 +901,16 @@ videoEl.addEventListener("dblclick", closePopupWindow);
   } catch (_) {}
 
   const sse = new EventSource("/api/progress");
+  sse.addEventListener("popup-tuning", (e) => {
+    const info = JSON.parse(e.data || "{}");
+    _tuningPending = true;
+    _attachToken++;
+    destroyPlayer();
+    const name = info?.channelName || _state?.channelName || "GM-PCScreen";
+    document.getElementById("popup-title").textContent = name;
+    document.title = `${name} — GM-PCScreen`;
+    setPopupStatus(t("msgTuning", { name }) || `Tuning ${name}…`);
+  });
   sse.addEventListener("popup-updated", async (e) => {
     const next = JSON.parse(e.data || "{}");
     if (next?.lang && next.lang !== document.documentElement.lang) await loadLocale(next.lang);

@@ -4,6 +4,8 @@ const path = require("path");
 const { app, BrowserWindow, nativeImage, Menu, dialog } = require("electron");
 const { startServer, stopServer } = require("./server");
 
+app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
+
 let mainWindow = null;
 let popupWindow = null;
 let popupAlwaysOnTop = true;
@@ -47,12 +49,16 @@ if (!gotLock) {
 
     const popupController = {
       isSupported: true,
-      open({ url, title, theme } = {}) {
+      open({ url, title, theme, focus = false } = {}) {
         if (popupWindow && !popupWindow.isDestroyed()) {
           if (title) popupWindow.setTitle(title);
           if (popupWindow.isMinimized()) popupWindow.restore();
-          popupWindow.show();
-          popupWindow.focus();
+          if (focus) {
+            popupWindow.show();
+            popupWindow.focus();
+          } else if (!popupWindow.isVisible()) {
+            popupWindow.showInactive();
+          }
           return { open: true, alwaysOnTop: popupAlwaysOnTop };
         }
         popupWindow = new BrowserWindow({
