@@ -90,7 +90,12 @@ try {
     height: 100%;
     background: #000;
     overflow: hidden;
-    -webkit-app-region: no-drag;
+    cursor: grab;
+  }
+
+  #stage.dragging,
+  #stage.dragging * {
+    cursor: grabbing !important;
   }
 
   #popup-video {
@@ -99,7 +104,6 @@ try {
     object-fit: contain;
     background: #000;
     display: block;
-    -webkit-app-region: no-drag;
   }
 
   /* Hover-reveal top & bottom bars */
@@ -144,8 +148,6 @@ try {
     align-items: center;
     gap: 7px;
     padding: 4px 6px;
-    cursor: move;
-    -webkit-app-region: drag;
   }
 
   .popup-logo {
@@ -407,9 +409,6 @@ try {
         <button class="p-btn icon-only" id="btn-mute" onclick="toggleMute()" title="Mute / Unmute (M)"></button>
         <input id="popup-vol" type="range" min="0" max="1" step="0.05" value="1" oninput="setVolume(this.value)">
       </div>
-      <button class="p-btn active" id="pin-pill" onclick="toggleAlwaysOnTop()" title="Toggle Always on Top (T)">
-        <span id="pin-pill-text">Always on Top</span>
-      </button>
     </div>
 
     <div id="ctx-menu" role="menu">
@@ -516,8 +515,6 @@ function syncLabels() {
 function syncAlwaysOnTopUi() {
   const on = Boolean(_alwaysOnTop);
   const pinBtn = document.getElementById("btn-pin");
-  const pill = document.getElementById("pin-pill");
-  const pillText = document.getElementById("pin-pill-text");
   const ctxAot = document.getElementById("ctx-aot");
   const ctxCheck = document.getElementById("ctx-aot-check");
   if (pinBtn) {
@@ -525,8 +522,6 @@ function syncAlwaysOnTopUi() {
     pinBtn.setAttribute("aria-pressed", on ? "true" : "false");
     pinBtn.title = `${t("pipAlwaysOnTop", "Always on Top")} (T)`;
   }
-  if (pill) pill.classList.toggle("active", on);
-  if (pillText) pillText.textContent = on ? t("pipAlwaysOnTopOn", "Pinned on Top") : t("pipAlwaysOnTopOff", "Not Pinned");
   if (ctxAot) {
     ctxAot.classList.toggle("checked", on);
     ctxAot.setAttribute("aria-checked", on ? "true" : "false");
@@ -820,9 +815,59 @@ async function closePopupWindow() {
   try { await fetch("/api/popup/close", { method: "POST" }); } catch (_) {}
 }
 
-// Right-click context menu
+// Right-click context menu & drag anywhere on popup
 const ctxMenu = document.getElementById("ctx-menu");
 const stage = document.getElementById("stage");
+
+(function bindPopupDrag() {
+  let down = false;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  let suppressNextDblClick = false;
+
+  const endDrag = () => {
+    if (!down) return;
+    down = false;
+    if (dragging) {
+      dragging = false;
+      stage.classList.remove("dragging");
+      window.popupDrag?.end();
+      suppressNextDblClick = true;
+      setTimeout(() => { suppressNextDblClick = false; }, 250);
+    }
+  };
+
+  stage.addEventListener("mousedown", (e) => {
+    if (e.button !== 0) return;
+    if (e.target.closest("button, input, a, select, textarea, #ctx-menu")) return;
+    down = true;
+    dragging = false;
+    startX = e.screenX;
+    startY = e.screenY;
+  });
+
+  window.addEventListener("mousemove", (e) => {
+    if (!down) return;
+    if (!dragging) {
+      if (Math.hypot(e.screenX - startX, e.screenY - startY) < 3) return;
+      dragging = true;
+      stage.classList.add("dragging");
+      window.popupDrag?.start();
+    }
+    window.popupDrag?.move();
+  });
+
+  window.addEventListener("mouseup", endDrag);
+  window.addEventListener("blur", endDrag);
+  videoEl.addEventListener("dblclick", (e) => {
+    if (suppressNextDblClick) {
+      e.stopImmediatePropagation();
+      return;
+    }
+    closePopupWindow();
+  });
+})();
 
 function openCtxMenu(x, y) {
   syncAlwaysOnTopUi();
@@ -885,7 +930,6 @@ videoEl.addEventListener("loadeddata", () => {
 });
 videoEl.addEventListener("canplay", ensurePopupPlay);
 videoEl.addEventListener("pause", syncPlayMuteUi);
-videoEl.addEventListener("dblclick", closePopupWindow);
 
 (async function initPopup() {
   try {

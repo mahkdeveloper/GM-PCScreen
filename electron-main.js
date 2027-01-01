@@ -1,7 +1,7 @@
 "use strict";
 
 const path = require("path");
-const { app, BrowserWindow, nativeImage, Menu, dialog } = require("electron");
+const { app, BrowserWindow, nativeImage, Menu, dialog, ipcMain, screen } = require("electron");
 const { startServer, stopServer } = require("./server");
 
 app.commandLine.appendSwitch("autoplay-policy", "no-user-gesture-required");
@@ -47,6 +47,27 @@ if (!gotLock) {
       }
     } catch (_) {}
 
+    let dragState = null;
+    ipcMain.on("popup-drag-start", (event) => {
+      if (!popupWindow || popupWindow.isDestroyed() || event.sender !== popupWindow.webContents) return;
+      const pt = screen.getCursorScreenPoint();
+      const bounds = popupWindow.getBounds();
+      dragState = { startX: pt.x, startY: pt.y, bounds };
+    });
+    ipcMain.on("popup-drag-move", (event) => {
+      if (!dragState || !popupWindow || popupWindow.isDestroyed() || event.sender !== popupWindow.webContents) return;
+      const pt = screen.getCursorScreenPoint();
+      popupWindow.setBounds({
+        x: Math.round(dragState.bounds.x + (pt.x - dragState.startX)),
+        y: Math.round(dragState.bounds.y + (pt.y - dragState.startY)),
+        width: dragState.bounds.width,
+        height: dragState.bounds.height,
+      });
+    });
+    ipcMain.on("popup-drag-end", () => {
+      dragState = null;
+    });
+
     const popupController = {
       isSupported: true,
       open({ url, title, theme, focus = false } = {}) {
@@ -75,6 +96,7 @@ if (!gotLock) {
           show: false,
           icon: appIcon.isEmpty() ? undefined : appIcon,
           webPreferences: {
+            preload: path.join(__dirname, "popup-preload.js"),
             contextIsolation: true,
             nodeIntegration: false,
             sandbox: true,

@@ -34,6 +34,7 @@
       "server.js",
       "index.html",
       "popup.html",
+      "popup-preload.js",
       "logo.png",
       "build/icon.png",
       "package.json",
